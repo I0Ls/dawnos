@@ -40,7 +40,7 @@ https://i0ls.github.io/dawnos/apt
 在已安装的 DawnOS 上做一次接入：
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/I0Ls/dawnos/main/apt/install-dawnos-apt.sh
+curl -fsSLO https://i0ls.github.io/dawnos/install-dawnos-apt.sh
 sudo sh install-dawnos-apt.sh --install
 ```
 

@@ -54,7 +54,7 @@ python3 apt/verify-repo.py --repo docs/apt
 从 GitHub 获取脚本后：
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/I0Ls/dawnos/main/apt/install-dawnos-apt.sh
+curl -fsSLO https://i0ls.github.io/dawnos/install-dawnos-apt.sh
 sudo sh install-dawnos-apt.sh --install
 ```
 

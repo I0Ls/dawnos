@@ -16,7 +16,7 @@ https://i0ls.github.io/dawnos/apt
 ## 已安装 DawnOS 的一次性接入
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/I0Ls/dawnos/main/apt/install-dawnos-apt.sh
+curl -fsSLO https://i0ls.github.io/dawnos/install-dawnos-apt.sh
 sudo sh install-dawnos-apt.sh --install
 ```
 
