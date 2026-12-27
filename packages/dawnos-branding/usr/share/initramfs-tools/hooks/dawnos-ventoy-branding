@@ -1,0 +1,26 @@
+#!/bin/sh
+# Make the DawnOS release identity available to boot/media tools that inspect
+# the initramfs before the real root is mounted (Ventoy's OS detection is one).
+PREREQ=""
+
+prereqs()
+{
+    echo "$PREREQ"
+}
+
+case "$1" in
+    prereqs)
+        prereqs
+        exit 0
+        ;;
+esac
+
+mkdir -p "${DESTDIR}/etc" "${DESTDIR}/usr/lib"
+if [ -e "${DESTDIR}/etc/os-release" ] || [ -L "${DESTDIR}/etc/os-release" ]; then
+    rm -f "${DESTDIR}/etc/os-release"
+fi
+cp -aL /etc/os-release "${DESTDIR}/etc/os-release"
+cp -aL /usr/lib/os-release "${DESTDIR}/usr/lib/os-release"
+chmod 0644 "${DESTDIR}/etc/os-release" "${DESTDIR}/usr/lib/os-release"
+
+exit 0

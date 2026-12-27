@@ -1,0 +1,36 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pyqt6 python3-psutil gnupg gpgv
+
+      - name: Task manager unit tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python3 -m unittest discover -s taskmanager/tests -v
+
+      - name: Installer helper tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Python syntax check
+        run: python3 -m py_compile apt/build-deb.py apt/publish-apt-repo.py apt/verify-repo.py taskmanager/taskmanager.py
+
+      - name: Verify the published APT repository
+        run: python3 apt/verify-repo.py --repo docs/apt

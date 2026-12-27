@@ -1,0 +1,15 @@
+dddddddddd     aaaaaaaaaaaaa
+dddddddd      aaaaaaaaaaaa
+dddddd       aaaaaaaaaaa
+dddd        aaaaaaaaaaa
+dd         aaaaaaaaaa
+      aaaaa
+    aaaaaaa
+  aaaaaaaaa
+aaaaaaaaaaa
+aaaaaaaaa
+aaaaaaa                          o
+aaaaa                          ooo
+aaaa                         ooooo
+aaa                        ooooooo
+a                        ooooooooo

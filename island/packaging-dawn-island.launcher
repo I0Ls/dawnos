@@ -1,0 +1,13 @@
+#!/bin/sh
+# DawnOS 包装器：
+#   · 固定用系统 python3（PyQt6 / dbus / psutil 在这里）
+#   · 强制 XWayland（KDE 26.04 只有 Wayland 会话，island 需要 X11 行为）
+#   · 给 island 一个可写配置目录（它默认往 APPDATA/TEMP 写）
+set -eu
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+export APPDATA="$XDG_CONFIG_HOME"
+export TEMP="$XDG_CACHE_HOME/dawn-island"
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
+mkdir -p "$TEMP"
+exec /usr/bin/python3 /opt/dawnos/island/dawn_island.py "$@"

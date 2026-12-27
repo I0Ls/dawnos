@@ -1,0 +1,21 @@
+# 运行依赖
+PyQt6>=6.6
+psutil>=5.9
+
+# Windows 通知镜像（轮询读取其它应用的系统通知）
+winrt-Windows.UI.Notifications>=2.0
+winrt-Windows.UI.Notifications.Management>=2.0
+winrt-Windows.ApplicationModel>=2.0
+winrt-Windows.Foundation>=2.0
+winrt-Windows.Foundation.Collections>=2.0
+
+# 系统开关提示（蓝牙 / Wi‑Fi 无线电；缺了则仅网络/热点可用）
+winrt-Windows.Devices.Radios>=2.0
+
+# 媒体控制条 / 音量 OSD / 设备连接提示（缺了则相应功能自动跳过）
+winrt-Windows.Media.Control>=2.0
+pycaw>=20240210
+
+# 打包/图标生成依赖（仅构建时）
+pyinstaller>=6.6
+pillow>=10.0

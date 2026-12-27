@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+
+# Re-apply our identity after unpacking this package.
+if [ -x /usr/lib/dawnos/ensure-branding ]; then
+    /usr/lib/dawnos/ensure-branding
+fi
+
+exit 0

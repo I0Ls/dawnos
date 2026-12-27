@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.iso
+*.img
+*.qcow2
+*.log
+/venv/
+.venv/
+
+# The APT repository signing key is private and must never be committed.
+/apt/.gnupg/
+# Local build caches; the publishable static repository lives in docs/apt.
+/apt/build/
+/apt/repo/
+
+/work*/

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Dawn Island
+Name[zh_CN]=破晓岛
+Comment=Dynamic Island for DawnOS
+Exec=/usr/local/bin/dawn-island --auto
+Path=/opt/dawnos/island
+Icon=dawn-island
+Terminal=false
+Categories=Utility;
+StartupWMClass=dawn-island

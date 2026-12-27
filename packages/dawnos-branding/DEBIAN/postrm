@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+
+case "${1:-}" in
+    remove|purge)
+        # Give the real Ubuntu os-release back if someone removes this package.
+        if dpkg-divert --list /usr/lib/os-release 2>/dev/null | grep -q '/usr/lib/os-release'; then
+            dpkg-divert --no-rename --remove /usr/lib/os-release >/dev/null 2>&1 || true
+            if [ -f /usr/lib/os-release.distrib ]; then
+                mv -f /usr/lib/os-release.distrib /usr/lib/os-release
+            fi
+        fi
+        ;;
+esac
+
+exit 0

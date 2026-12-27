@@ -1,0 +1,15 @@
+${c1}dddddddddd     ${c2}aaaaaaaaaaaaa
+${c1}dddddddd      ${c2}aaaaaaaaaaaa
+${c1}dddddd       ${c2}aaaaaaaaaaa
+${c1}dddd        ${c2}aaaaaaaaaaa
+${c1}dd         ${c2}aaaaaaaaaa
+      ${c2}aaaaa
+    ${c2}aaaaaaa
+  ${c2}aaaaaaaaa
+${c2}aaaaaaaaaaa
+${c2}aaaaaaaaa
+${c2}aaaaaaa                          ${c3}o
+${c2}aaaaa                          ${c3}ooo
+${c2}aaaa                         ${c3}ooooo
+${c2}aaa                        ${c3}ooooooo
+${c2}a                        ${c3}ooooooooo

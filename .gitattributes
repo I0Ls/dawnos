@@ -1,0 +1,14 @@
+* text=auto eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.deb binary
+*.gz binary
+*.gpg binary
+*.iso binary
+*.img binary
+# Keep the signed APT repository byte-for-byte intact on every platform.
+docs/apt/** binary

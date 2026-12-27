@@ -1,0 +1,38 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Origin: DawnOS
+Label: DawnOS
+Suite: stable
+Codename: prism
+Date: Sun, 27 Dec 2026 06:59:36 GMT
+Architectures: amd64
+Components: main
+Description: DawnOS 1.0.0beta (Prism) package repository
+MD5Sum:
+ f499caa9f6891c930abf9e4471d92cb6     2580 main/binary-amd64/Packages
+ 258716beebd85fa1a180974d4f4cfdc1     1018 main/binary-amd64/Packages.gz
+SHA1:
+ db58c20a373f16059c41ddfb5bd79f83d51d9676     2580 main/binary-amd64/Packages
+ b90fa47e11ea1a2f51fae674f6ff6a2a716a6c75     1018 main/binary-amd64/Packages.gz
+SHA256:
+ 83554fe5079fb38716e0bca271e74da070874c4060e81458c3f04fe726feeb8c     2580 main/binary-amd64/Packages
+ f5742345461024cc9d0e1e3040b9a4b84c5c9b9db466c8a5dd5d553825144dba     1018 main/binary-amd64/Packages.gz
+SHA512:
+ ffb8cac8c9d4253549acf9d83ee0462732b0cc7c21617e45a1b2ba6f3e4a7a6347d6c82f791a4d2176e5e4dd78c1026736e1de92242d6b9725537d6a24de00a9     2580 main/binary-amd64/Packages
+ abfdbd53610564e177ff7cce29ca58b6e9f435b5d73d5f96b510ab8742fb6b41bc464a950935ce98f536a5365b3a266b4dbbcd8d8b570e2f2abbb49bdd6fe483     1018 main/binary-amd64/Packages.gz
+
+-----BEGIN PGP SIGNATURE-----
+
+iQGzBAEBCgAdFiEEI86UprL1YvrTYu7eUmuvC+lcGFYFAmswt1gACgkQUmuvC+lc
+GFZOugv/WHQQ5SF+00pA9ToSorRnya/PvHQdAcuI2saG7qJWdwhTvVtvDqkP3ryi
+8K3eBg9X+VB47cHPEunQgYDuHlwyecPjk47HfhRV7iXLNMuRC3190LGwZbTfthQ/
+4GhgN87zVcN7XsJUcxCfm5j1SAq1QDPEiBaQywD6c67W8kYa4kKqIqVv3Ef/n2+5
+5m0e/manOqlbMeWpsIj2C/GuzQxa0+1KVLQd+0gfR2wVY3/UczYq4XXOU50KSsQn
+aWALfZmqdLXHp1iv5vUUIjS5yghialxu2Q1ZGp/MbGXwJ7UWH3kt8782S3uFB6Xd
++WOzes/qIlohtC3iM71KpkfqlFY01hsINgf1Fu1NyuON7MjGT4XwmEWHyr7vEB9v
+Qe0DnI4z/b9l2bJj2FljgbB5Jby7G1gVqV9hff5dkC1x4r+TbIwl1TyDEp3c1CIe
+PCfajA92ngwhTCaC/rlJy0K+ml9m+W+vOP62jTTcC72d/7bfqIiSLxPRXsBVh3l1
+uHcoCpgZ
+=aHy+
+-----END PGP SIGNATURE-----

@@ -1,0 +1,32 @@
+#!/bin/sh
+# Keep DawnOS branded even after an Ubuntu base-files package is upgraded.
+# /usr/lib/os-release is owned by base-files and is NOT a conffile, so ordinary
+# apt upgrade replaces it. A local dpkg diversion makes dpkg unpack Ubuntu's
+# future copies to /usr/lib/os-release.distrib while our file stays in place.
+set -eu
+
+brand_dir=/usr/lib/dawnos
+
+if [ "$(dpkg-divert --truename /usr/lib/os-release 2>/dev/null || true)" = "/usr/lib/os-release" ]; then
+    # Record the diversion without letting dpkg-divert print its scary
+    # "essential package file renamed" warning, then move the original away
+    # ourselves so the next base-files unpack writes to the diverted .distrib.
+    dpkg-divert --local --no-rename --add /usr/lib/os-release >/dev/null 2>&1
+    mv -f /usr/lib/os-release /usr/lib/os-release.distrib
+fi
+
+# The actual protected file. /etc/os-release is a symlink to it.
+install -m 0644 "$brand_dir/os-release" /usr/lib/os-release
+
+# These are normally dpkg conffiles and survive default upgrades; installing
+# the same branded bytes again also protects against --force-confnew and
+# repairs an already-overwritten installation.
+install -m 0644 "$brand_dir/lsb-release" /etc/lsb-release
+install -m 0644 "$brand_dir/issue" /etc/issue
+install -m 0644 "$brand_dir/issue.net" /etc/issue.net
+
+# Some packages/tools replace /etc/os-release with a regular file. Keep the
+# standard relative symlink to the dpkg-protected /usr/lib/os-release.
+if [ ! -L /etc/os-release ] || [ "$(readlink /etc/os-release)" != "../usr/lib/os-release" ]; then
+    ln -sfn ../usr/lib/os-release /etc/os-release
+fi

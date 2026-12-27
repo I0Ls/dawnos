@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DawnOS · 破晓</title>
+  <meta name="description" content="DawnOS 1.0.0beta (Prism) — 基于 Ubuntu 26.04 LTS 与 KDE Plasma 6 的桌面 Linux 发行版。">
+  <style>
+    :root {
+      color-scheme: light;
+      --window: #f4f6fb;
+      --card: #ffffff;
+      --border: #e3e8f0;
+      --text: #1f2430;
+      --secondary: #485366;
+      --muted: #7b8799;
+      --accent: #3b5bff;
+      --accent-soft: #eef1ff;
+      --code-bg: #0d1b2b;
+      --code-text: #dcecf9;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--window);
+      color: var(--text);
+      font: 16px/1.65 "Noto Sans SC", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 26px 0 8px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 21px; letter-spacing: .2px; }
+    .brand-mark {
+      width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+      color: #052326; background: linear-gradient(135deg, #2dd4bf, #7dd3fc);
+      font: 800 18px/1 "JetBrains Mono", ui-monospace, monospace;
+    }
+    nav { display: flex; gap: 22px; font-size: 14px; font-weight: 600; }
+    nav a { color: var(--secondary); }
+    .hero {
+      display: grid; grid-template-columns: 1.02fr .98fr; gap: 34px; align-items: center;
+      padding: 44px 0 38px;
+    }
+    .eyebrow {
+      display: inline-block; padding: 5px 11px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent);
+      font-size: 12px; font-weight: 800; letter-spacing: .8px;
+    }
+    h1 { font-size: clamp(36px, 5vw, 58px); line-height: 1.12; margin: 18px 0 12px; letter-spacing: -1.2px; }
+    .lead { color: var(--secondary); font-size: 17px; max-width: 530px; margin: 0; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 26px 0 16px; }
+    .button {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 11px 19px; border-radius: 11px; font-weight: 700; font-size: 14px;
+      background: var(--accent); color: #fff; border: 1px solid var(--accent);
+    }
+    .button:hover { text-decoration: none; filter: brightness(1.05); }
+    .button.secondary { background: var(--card); color: var(--text); border-color: var(--border); }
+    .sha { color: var(--muted); font: 11.5px/1.6 ui-monospace, "SFMono-Regular", Consolas, monospace; overflow-wrap: anywhere; }
+    .hero-art {
+      background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+      padding: 12px; box-shadow: 0 18px 50px rgba(37, 55, 100, .10);
+    }
+    .hero-art img { display: block; width: 100%; border-radius: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; padding: 8px 0 34px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 22px;
+    }
+    .card h2 { margin: 0 0 7px; font-size: 18px; }
+    .card p { margin: 0; color: var(--secondary); font-size: 14px; }
+    .tag { color: var(--accent); font-weight: 800; font-size: 12px; letter-spacing: .6px; display: block; margin-bottom: 9px; }
+    .update {
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+      padding: 25px 26px; margin-bottom: 32px;
+    }
+    .update h2 { margin: 0 0 4px; font-size: 21px; }
+    .update p { color: var(--secondary); margin: 0 0 14px; }
+    pre {
+      margin: 0; padding: 16px 18px; overflow-x: auto;
+      border-radius: 12px; background: var(--code-bg); color: var(--code-text);
+      font: 13px/1.7 "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+    }
+    .note { color: var(--muted); font-size: 12.5px; margin-top: 12px; }
+    footer {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+      border-top: 1px solid var(--border); padding: 20px 0 34px;
+      color: var(--muted); font-size: 12.5px;
+    }
+    @media (max-width: 820px) {
+      .hero { grid-template-columns: 1fr; padding-top: 28px; }
+      .grid { grid-template-columns: 1fr; }
+      nav { gap: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand"><span class="brand-mark">D</span> DawnOS</div>
+      <nav>
+        <a href="https://github.com/I0Ls/dawnos">GitHub</a>
+        <a href="https://github.com/I0Ls/dawnos/releases/latest">Releases</a>
+        <a href="https://github.com/I0Ls/dawnos/blob/main/docs/APT.md">APT 文档</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div>
+          <span class="eyebrow">1.0.0beta · PRISM</span>
+          <h1>破晓，属于你的桌面。</h1>
+          <p class="lead">基于 Ubuntu 26.04 LTS 与 KDE Plasma 6 的桌面 Linux 发行版实验项目。
+            搭载定制 7.4.0-dawnos 内核、破晓岛、DawnOS 安装器与经过重新设计的任务管理器。</p>
+          <div class="actions">
+            <a class="button" href="https://github.com/I0Ls/dawnos/releases/latest">下载 r5 ISO</a>
+            <a class="button secondary" href="https://github.com/I0Ls/dawnos">查看源码</a>
+          </div>
+          <div class="sha">SHA-256 · 8583c1af5bdf6ae3416a4d01ebb14d5325110620f994b86afd0696dcfcc5a59e</div>
+        </div>
+        <div class="hero-art">
+          <img src="screenshots/dawnos-r5-desktop.png" alt="DawnOS r5 live desktop with Dawn Island">
+        </div>
+      </section>
+
+      <section class="grid">
+        <article class="card">
+          <span class="tag">DOWNLOAD</span>
+          <h2>r5 live ISO</h2>
+          <p>约 1.92 GiB，amd64。已针对 Ventoy / exFAT 与 casper 路径做兼容修复，
+            在 Ventoy 1.1.17、1.1.18 和目标真机上完成启动验证。</p>
+        </article>
+        <article class="card">
+          <span class="tag">UPDATES</span>
+          <h2>签名 APT 仓库</h2>
+          <p>破晓岛与任务管理器通过 GitHub Pages 提供 HTTPS 更新，
+            一次接入后只需 apt update &amp;&amp; apt upgrade。</p>
+        </article>
+        <article class="card">
+          <span class="tag">SOURCE</span>
+          <h2>GPL-2.0-only</h2>
+          <p>构建脚本、安装器、破晓岛、DawnShell、任务管理器与 APT 工具全部公开；
+            Luguan 保留其原 MIT 许可证。</p>
+        </article>
+      </section>
+
+      <section class="update">
+        <h2>在已安装的 DawnOS 上一次接入</h2>
+        <p>仓库地址：https://i0ls.github.io/dawnos/apt</p>
+        <pre>curl -fsSLO https://raw.githubusercontent.com/I0Ls/dawnos/main/apt/install-dawnos-apt.sh
+sudo sh install-dawnos-apt.sh --install</pre>
+        <div class="note">之后更新：<code>sudo apt update &amp;&amp; sudo apt upgrade</code>　·
+          公钥指纹 23CE94A6B2F562FAD362EEDE526BAF0BE95C1856</div>
+      </section>
+    </main>
+
+    <footer>
+      <span>DawnOS 1.0.0beta (Prism) · 个人/社区衍生项目，不是 Ubuntu 或 KDE 官方发行版。</span>
+      <span>Copyright © 2026 I0Ls · GPL-2.0-only</span>
+    </footer>
+  </div>
+</body>
+</html>

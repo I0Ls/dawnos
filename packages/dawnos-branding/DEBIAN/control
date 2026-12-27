@@ -1,0 +1,12 @@
+Package: dawnos-branding
+Version: 1.0.0beta+r5
+Section: admin
+Priority: optional
+Architecture: all
+Depends: base-files
+Maintainer: DawnOS <dawnos@localhost>
+Description: Persistent DawnOS 1.0.0beta (Prism) OS identity
+ Protects /usr/lib/os-release with a dpkg diversion so Ubuntu base-files
+ upgrades cannot overwrite the DawnOS name with Ubuntu. Also provides branded
+ /etc/lsb-release, /etc/issue and /etc/issue.net and re-applies them after
+ apt/dpkg transactions.

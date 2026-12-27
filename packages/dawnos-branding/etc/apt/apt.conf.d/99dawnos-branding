@@ -1,0 +1,2 @@
+// Re-apply DawnOS identity after every dpkg transaction (e.g. base-files upgrade).
+DPkg::Post-Invoke { "/usr/lib/dawnos/ensure-branding >/dev/null 2>&1 || true"; };
