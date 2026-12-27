@@ -20,12 +20,18 @@
 
 - `dawnos-1.0.0beta-r5-amd64.iso`（2,061,643,776 字节）
 - `dawnos-1.0.0beta-r5-amd64.iso.sha256`
+- `dawnos-1.0.0beta-r5-amd64.iso.sha256.asc`（对 SHA-256 清单的 GPG 分离签名）
+- `dawnos-signing-key.asc`（ISO 发布公钥）
+- `VERIFY-SIGNATURE.txt`（验签步骤）
 
 SHA-256：
 
 ```text
 8583c1af5bdf6ae3416a4d01ebb14d5325110620f994b86afd0696dcfcc5a59e
 ```
+
+ISO 发布公钥指纹：`915C00A01D025131EBA12E9A603A7A43C4BE35C4`。
+该密钥只用于 ISO 清单签名，与 APT 仓库签名密钥 `23CE94A6B2F562FAD362EEDE526BAF0BE95C1856` 不同。
 
 ## 使用
 

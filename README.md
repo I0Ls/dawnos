@@ -25,6 +25,10 @@ r5 已专门修复 Ventoy/casper 对 exFAT U 盘的识别，并在 UEFI 下的 V
 sha256sum -c dawnos-1.0.0beta-r5-amd64.iso.sha256
 ```
 
+r5 的 SHA-256 清单同时带有 DawnOS ISO 发布密钥的 GPG 分离签名。公钥、签名和验签说明在
+[docs/iso-signature/](docs/iso-signature/)，Release 也会附带这些文件。ISO 签名密钥指纹：
+`915C00A01D025131EBA12E9A603A7A43C4BE35C4`。
+
 ## 已安装系统的应用更新（APT）
 
 破晓岛和任务管理器通过已签名的 APT 仓库更新，仓库托管在 GitHub Pages：
