@@ -1,5 +1,30 @@
 # 变更记录
 
+## DawnOS r6 — 2026-12-27
+
+主题：预置 GitHub Pages APT 更新源与任务管理器。
+
+- 基于 r5 rootfs 增量构建，内核仍为 `7.4.0-dawnos`，保留 r5 的 Ventoy/exFAT 启动修复。
+- 新增 `dawnos-branding 1.0.0beta+r6`：`/usr/lib/os-release` 的 HOME/SUPPORT/BUG_REPORT URL 指向
+  GitHub，并重新生成 initramfs（包含 `ID_LIKE=debian`、`exfat.ko`、casper exFAT 支持）。
+- 预置 APT 源与公钥：
+  - `/etc/apt/keyrings/dawnos-archive-keyring.gpg`
+  - `/etc/apt/sources.list.d/dawnos.list`
+  - `https://i0ls.github.io/dawnos/apt stable main`（`arch=amd64`，`signed-by`）
+- rootfs 内通过该仓库安装并由 dpkg 管理：
+  - `dawnos-taskmanager 1.1.0+prism1-1`
+  - `dawnos-island 1.0.0beta1+r5-1`
+- 已实测：
+  - chroot 内 `apt-get update` 与 `apt-get install dawnos-taskmanager dawnos-island` 成功；
+  - ISO 内 `dpkg-query` 三个包状态均为 `install ok installed`；
+  - QEMU UEFI 直接启动到 live KDE 桌面；
+  - Ventoy 1.1.18 虚拟 U 盘菜单仅显示 r6 并启动到 live 桌面；
+  - live 中 `apt-get update` 成功，并从 GitHub Pages 重新安装 `dawnos-taskmanager 1.1.0+prism1-1`；
+  - live 桌面实际启动任务管理器成功。
+- ISO：`dawnos-1.0.0beta-r6-amd64.iso`，2,061,668,352 字节。
+- ISO SHA-256：`dd329ccb1b0f9c7eca546c7886a2e31a17d900260e788cecd0000e0d420aa6cd`。
+- 构建脚本：`rebuild/prepare-r6.sh`、`rebuild/repack-r6.sh`。
+
 ## 应用包更新
 
 ### dawnos-taskmanager 1.1.0+prism1-1 — 2026-12-27

@@ -2,31 +2,31 @@
 
 ![Tests](https://github.com/I0Ls/dawnos/actions/workflows/tests.yml/badge.svg)
 
-DawnOS 是一个基于 **Ubuntu 26.04 LTS** 的桌面 Linux 发行版实验项目（当前：**1.0.0beta "Prism"**）。
+DawnOS 是一个基于 **Ubuntu 26.04 LTS** 的桌面 Linux 发行版实验项目（当前：**1.0.0beta "Prism" r6**）。
 它保留 KDE Plasma 6 桌面，并加入自研的 **破晓岛 Dawn Island** 动态状态胶囊、DawnShell Wayland 合成器、
 图形安装器、任务管理器和完整的 DawnOS 品牌层。
 
-![DawnOS 1.0.0beta r5 桌面](docs/screenshots/dawnos-r5-desktop.png)
+![DawnOS 1.0.0beta r6 桌面](docs/screenshots/dawnos-r6-desktop.png)
 
 ## 下载 ISO
 
 - 前往 **[GitHub Releases](https://github.com/I0Ls/dawnos/releases/latest)** 下载
-  `dawnos-1.0.0beta-r5-amd64.iso`。
-- 大小：2,061,643,776 字节（约 1.92 GiB），架构 `amd64`。
-- SHA-256：`8583c1af5bdf6ae3416a4d01ebb14d5325110620f994b86afd0696dcfcc5a59e`。
+  `dawnos-1.0.0beta-r6-amd64.iso`（r5 仍保留在历史 Release）。
+- r6 大小：2,061,668,352 字节（约 1.92 GiB），架构 `amd64`。
+- r6 SHA-256：`dd329ccb1b0f9c7eca546c7886a2e31a17d900260e788cecd0000e0d420aa6cd`。
 
 推荐使用 **Ventoy** 启动：把 ISO 复制到 Ventoy U 盘，在菜单中选择 ISO，然后选 **Boot in normal mode**。
-r5 已专门修复 Ventoy/casper 对 exFAT U 盘的识别，并在 UEFI 下的 Ventoy 1.1.17、1.1.18
-以及真机 U 盘启动中验证。
+r6 继承 r5 的 Ventoy/casper exFAT 修复；r5 已通过真机 U 盘启动，r6 ISO 已通过 QEMU UEFI 直接启动以及
+Ventoy 1.1.18 虚拟 U 盘启动验证。
 
 校验下载（Linux Live 环境）：
 
 ```bash
-sha256sum -c dawnos-1.0.0beta-r5-amd64.iso.sha256
+sha256sum -c dawnos-1.0.0beta-r6-amd64.iso.sha256
 ```
 
-r5 的 SHA-256 清单同时带有 DawnOS ISO 发布密钥的 GPG 分离签名。公钥、签名和验签说明在
-[docs/iso-signature/](docs/iso-signature/)，Release 也会附带这些文件。ISO 签名密钥指纹：
+r5/r6 的 SHA-256 清单都带有 DawnOS ISO 发布密钥的 GPG 分离签名。r6 的公钥、签名和验签说明在
+[docs/iso-signature/r6/](docs/iso-signature/r6/)，Release 也会附带这些文件。ISO 签名密钥指纹：
 `915C00A01D025131EBA12E9A603A7A43C4BE35C4`。
 
 ## 已安装系统的应用更新（APT）
@@ -37,7 +37,8 @@ r5 的 SHA-256 清单同时带有 DawnOS ISO 发布密钥的 GPG 分离签名。
 https://i0ls.github.io/dawnos/apt
 ```
 
-在已安装的 DawnOS 上做一次接入：
+**r6 ISO 已经预置这个源和公钥，并预装破晓岛与任务管理器，不需要执行下面的引导。**
+在 r5 及更早的已安装系统上做一次接入：
 
 ```bash
 curl -fsSLO https://i0ls.github.io/dawnos/install-dawnos-apt.sh
@@ -69,9 +70,9 @@ APT 仓库放 GitHub Pages，两者用途不同，不要用 Release 附件地址
 | APT 工具 | 纯 Python `.deb` 构建、签名仓库发布、独立验收、客户端接入 | `apt/` |
 | GitHub Pages 仓库 | 当前已签名的静态 APT 仓库，由 `main` 分支 `/docs` 发布 | `docs/apt/` |
 
-![任务管理器浅色主题](docs/screenshots/taskmanager-light.png)
+![r6 live 桌面中运行的任务管理器](docs/screenshots/dawnos-r6-taskmanager.png)
 
-![任务管理器深色主题](docs/screenshots/taskmanager-dark.png)
+![任务管理器浅色主题预览](docs/screenshots/taskmanager-light.png)
 
 ## 仓库结构
 
@@ -87,7 +88,7 @@ dawnos/
 ├── main-tools/           live rootfs 集成与 ISO 制作/调试/签名脚本
 ├── packages/             dawnos-branding 包
 ├── r3-rootfs-overlay/    rootfs 覆盖层
-├── rebuild/              r2–r5 ISO 重打包脚本
+├── rebuild/              r2–r6 ISO 重打包与 r6 rootfs 准备脚本
 ├── rootfs-patch/         SDDM / initrd 补丁
 ├── shell/                DawnShell Wayland 合成器
 ├── taskmanager/          任务管理器与测试
@@ -109,15 +110,17 @@ dawnos/
   python3 apt/build-deb.py --package all
   ```
 
-- **ISO 构建脚本**已完整保留在 `build/`、`rebuild/`、`main-tools/`。r5 使用
-  `rebuild/repack-r5.sh` 从已准备的 r5 rootfs 和 r2 ISO 暂存树重建 squashfs/ISO；
+- **ISO 构建脚本**已完整保留在 `build/`、`rebuild/`、`main-tools/`。r6 使用
+  `rebuild/prepare-r6.sh` 从 r5 rootfs 安装品牌包、APT 源和两个应用，再用
+  `rebuild/repack-r6.sh` 生成 squashfs/ISO；
   详见 **[docs/BUILDING.md](docs/BUILDING.md)**。完整 rootfs 准备需要 Ubuntu 26.04 开发环境、
   定制内核和大量构建依赖，目前不是一条命令就能在空白机器上完成的构建。
 
 ## 项目状态
 
 - 当前为 **beta 开发版本**，面向 x86-64 UEFI/BIOS 机器；默认桌面为 KDE Plasma 6。
-- 已知通过：QEMU（Ventoy 1.1.17 / 1.1.18，UEFI）与目标 ThinkPad 真机 U 盘启动。
+- 已知通过：r5 的目标 ThinkPad 真机 U 盘启动；r6 的 QEMU UEFI 直接启动、Ventoy 1.1.18 UEFI 启动，
+  以及 live 内 `apt-get update` / 重新安装任务管理器。
 - DawnShell 仍是实验组件，ISO 的默认会话不依赖它。
 - 本项目是个人/社区衍生项目，**不是 Canonical、Ubuntu 或 KDE 官方发行版**；相关名称和商标归各自所有者。
 
@@ -134,7 +137,7 @@ dawnos/
 ---
 
 **English summary:** DawnOS 1.0.0beta (Prism) is a beta desktop Linux distribution based on
-Ubuntu 26.04 LTS, KDE Plasma 6 and a custom 7.4.0-dawnos kernel. The r5 ISO is published in
-GitHub Releases; Dawn Island and the DawnOS task manager are updated through a signed APT
-repository on GitHub Pages. Original DawnOS code is licensed GPL-2.0-only; the bundled
+Ubuntu 26.04 LTS, KDE Plasma 6 and a custom 7.4.0-dawnos kernel. The r6 ISO is published in
+GitHub Releases and comes with the signed GitHub Pages APT source plus its task manager and
+Dawn Island preinstalled. Original DawnOS code is licensed GPL-2.0-only; the bundled
 `island/luguan` library remains MIT-licensed.

@@ -1,0 +1,15 @@
+DawnOS dawnos-1.0.0beta-r6-amd64.iso 发布签名
+
+ISO 发布签名公钥：dawnos-signing-key.asc
+公钥指纹：915C00A01D025131EBA12E9A603A7A43C4BE35C4
+SHA-256 清单：dawnos-1.0.0beta-r6-amd64.iso.sha256
+分离签名：dawnos-1.0.0beta-r6-amd64.iso.sha256.asc
+
+验证步骤（在与这些文件相同的目录执行）：
+
+    gpg --import dawnos-signing-key.asc
+    gpg --verify dawnos-1.0.0beta-r6-amd64.iso.sha256.asc dawnos-1.0.0beta-r6-amd64.iso.sha256
+    sha256sum -c dawnos-1.0.0beta-r6-amd64.iso.sha256
+
+第二条命令应显示 Good signature，第三条命令应显示 ISO 的 SHA-256 OK。
+注意：这是 ISO 发布签名密钥（915C...），不同于 APT 仓库签名密钥（23CE...）。

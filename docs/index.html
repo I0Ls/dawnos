@@ -112,7 +112,7 @@
     <main>
       <section class="hero">
         <div>
-          <span class="eyebrow">1.0.0beta · PRISM</span>
+          <span class="eyebrow">1.0.0beta · PRISM · R6</span>
           <h1>破晓，属于你的桌面。</h1>
           <p class="lead">基于 Ubuntu 26.04 LTS 与 KDE Plasma 6 的桌面 Linux 发行版实验项目。
             搭载定制 7.4.0-dawnos 内核、破晓岛、DawnOS 安装器与经过重新设计的任务管理器。</p>
@@ -120,25 +120,25 @@
             <a class="button" href="https://github.com/I0Ls/dawnos/releases/latest">下载 r5 ISO</a>
             <a class="button secondary" href="https://github.com/I0Ls/dawnos">查看源码</a>
           </div>
-          <div class="sha">SHA-256 · 8583c1af5bdf6ae3416a4d01ebb14d5325110620f994b86afd0696dcfcc5a59e</div>
+          <div class="sha">SHA-256 · dd329ccb1b0f9c7eca546c7886a2e31a17d900260e788cecd0000e0d420aa6cd</div>
         </div>
         <div class="hero-art">
-          <img src="screenshots/dawnos-r5-desktop.png" alt="DawnOS r5 live desktop with Dawn Island">
+          <img src="screenshots/dawnos-r6-desktop.png" alt="DawnOS r6 live desktop with Dawn Island">
         </div>
       </section>
 
       <section class="grid">
         <article class="card">
           <span class="tag">DOWNLOAD</span>
-          <h2>r5 live ISO</h2>
-          <p>约 1.92 GiB，amd64。已针对 Ventoy / exFAT 与 casper 路径做兼容修复，
-            在 Ventoy 1.1.17、1.1.18 和目标真机上完成启动验证。</p>
+          <h2>r6 live ISO</h2>
+          <p>2,061,668,352 字节，amd64。继承 r5 的 Ventoy / exFAT 兼容修复，
+            已通过 QEMU UEFI 直启和 Ventoy 1.1.18 虚拟 U 盘启动验证。</p>
         </article>
         <article class="card">
           <span class="tag">UPDATES</span>
           <h2>签名 APT 仓库</h2>
-          <p>破晓岛与任务管理器通过 GitHub Pages 提供 HTTPS 更新，
-            一次接入后只需 apt update &amp;&amp; apt upgrade。</p>
+          <p>r6 已预置 GitHub Pages 的 HTTPS 源并装好任务管理器，
+            直接 apt update &amp;&amp; apt upgrade 即可更新。</p>
         </article>
         <article class="card">
           <span class="tag">SOURCE</span>
@@ -149,11 +149,11 @@
       </section>
 
       <section class="update">
-        <h2>在已安装的 DawnOS 上一次接入</h2>
-        <p>仓库地址：https://i0ls.github.io/dawnos/apt</p>
+        <h2>r6 已开箱配置好 APT 源</h2>
+        <p>仓库地址：https://i0ls.github.io/dawnos/apt　·　r5 及更早系统可用下面命令一次性接入：</p>
         <pre>curl -fsSLO https://i0ls.github.io/dawnos/install-dawnos-apt.sh
 sudo sh install-dawnos-apt.sh --install</pre>
-        <div class="note">之后更新：<code>sudo apt update &amp;&amp; sudo apt upgrade</code>　·
+        <div class="note">r6 直接更新：<code>sudo apt update &amp;&amp; sudo apt upgrade</code>　·
           公钥指纹 23CE94A6B2F562FAD362EEDE526BAF0BE95C1856</div>
       </section>
     </main>

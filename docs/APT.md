@@ -15,6 +15,9 @@ https://i0ls.github.io/dawnos/apt
 
 ## 已安装 DawnOS 的一次性接入
 
+> r6 ISO 已经内置本仓库的公钥与 `sources.list`，并预装了破晓岛和任务管理器；
+> 从 r6 开始可以直接 `sudo apt update && sudo apt upgrade`。下面的接入步骤用于 r5 及更早的系统。
+
 ```bash
 curl -fsSLO https://i0ls.github.io/dawnos/install-dawnos-apt.sh
 sudo sh install-dawnos-apt.sh --install

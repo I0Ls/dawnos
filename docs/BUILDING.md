@@ -36,7 +36,50 @@ python3 -m unittest discover -s tests -v
 
 ## 4. 重建 ISO
 
-### r5（当前发布版）
+### r6（当前发布版）
+
+r6 在 r5 的已验证 rootfs 上只做增量修改：
+
+- `dawnos-branding` 升级为 `1.0.0beta+r6`，`/usr/lib/os-release` 的首页/支持/缺陷地址指向 GitHub，
+  并重新生成 `7.4.0-dawnos` initramfs；
+- 预置 `https://i0ls.github.io/dawnos/apt` 的 APT keyring 与 `sources.list.d/dawnos.list`；
+- 通过该 GitHub Pages 仓库安装 `dawnos-taskmanager 1.1.0+prism1-1` 和
+  `dawnos-island 1.0.0beta1+r5-1`，两者由 dpkg 管理；
+- 原 r5 rootfs 和 r5 ISO 保持不动，r6 使用独立的 `~/dawnos/rebuild-r6`。
+
+入口脚本（在 Ubuntu 26.04 开发机上、普通用户执行；需要 `unshare -r` 用户命名空间）：
+
+```bash
+sudo apt-get install -y dpkg-dev fakeroot squashfs-tools grub-common \
+  grub-pc-bin grub-efi-amd64-bin xorriso mtools dosfstools e2fsprogs python3
+
+bash rebuild/prepare-r6.sh   # 复制 r5 rootfs，装 r6 品牌包、APT 源和两个应用
+bash rebuild/repack-r6.sh    # 压 squashfs、组装 hybrid ISO
+```
+
+前提布局（默认 `DAWNOS_BASE=$HOME/dawnos`）：
+
+```text
+~/dawnos/
+├── rebuild-r5/
+│   ├── rootfs/                    r5 rootfs（只读来源，不会被修改）
+│   └── iso-root/                  r5 ISO 启动树（boot/、EFI/ 等）
+└── rebuild-r6/
+    ├── rootfs/                    由 prepare-r6.sh 从 r5 复制并增量配置
+    ├── original-nonroot-owners.tsv  r5 的非 root 属主清单（用于 fakeroot）
+    └── out/                        最终 ISO 与 SHA-256
+```
+
+`prepare-r6.sh` 会构建品牌包、写入 keyring/sources.list，并在 rootless chroot 中运行
+`dpkg -i`、`update-initramfs -u -k 7.4.0-dawnos`、`apt-get update` 和
+`apt-get install dawnos-taskmanager dawnos-island`。`repack-r6.sh` 会检查这三个包的
+dpkg 登记状态，随后在 fresh `fakeroot` 中恢复原始非 root 属主、以 zstd 15 压缩
+`filesystem.squashfs`，复用 r5 ISO 启动树，替换内核/initrd/squashfs，重算 `md5sum.txt`，
+用 `grub-mkrescue` 生成 BIOS+UEFI hybrid ISO。
+
+输出：`~/dawnos/rebuild-r6/out/dawnos-1.0.0beta-r6-amd64.iso` 与同名 `.sha256`。
+
+### r5（上一代基线）
 
 入口：`rebuild/repack-r5.sh`。脚本在 `fakeroot` 中恢复原始非 root 属主、以 zstd 15 压缩
 `filesystem.squashfs`，复用 r2 ISO 暂存树的 GRUB/EFI 启动文件，替换 7.4 内核/initrd/squashfs，

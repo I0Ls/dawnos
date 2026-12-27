@@ -33,7 +33,9 @@ DawnOS 目前是“Ubuntu 26.04 基础系统 + KDE Plasma 6 桌面 + 自研 Dawn
 
 ## 版本与产品标识
 
-- 系统版本：`1.0.0beta`，代号 `Prism`（中文名“破晓岛”）。
+- 系统版本：`1.0.0beta`，代号 `Prism`（中文名“破晓岛”）；当前 ISO 修订为 **r6**。
+- r6 在 r5 rootfs 上预置 GitHub Pages 的 DawnOS APT 源，并预装 dpkg 管理的
+  `dawnos-taskmanager 1.1.0+prism1-1` 与 `dawnos-island 1.0.0beta1+r5-1`。
 - r5 live 内核：`7.4.0-dawnos`。
 - 桌面：KDE Plasma 6 + SDDM，默认会话为 Plasma Wayland。
 - 品牌文件：`/usr/lib/dawnos/` 下的 issue、lsb-release、os-release 等，由
@@ -43,4 +45,5 @@ DawnOS 目前是“Ubuntu 26.04 基础系统 + KDE Plasma 6 桌面 + 自研 Dawn
 
 系统 ISO 通过 GitHub Releases 分发，体积大的镜像不进入 Git 历史；
 破晓岛、任务管理器等自研应用由 `apt/` 打包成标准 `.deb`，发布到 GitHub Pages 上的静态 APT 仓库。
-应用代码更新不需要重新安装整个 ISO。
+r6 起 `/etc/apt/keyrings/dawnos-archive-keyring.gpg` 与
+`/etc/apt/sources.list.d/dawnos.list` 已随系统预置，应用代码更新不需要重新安装整个 ISO。
