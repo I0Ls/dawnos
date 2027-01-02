@@ -12,6 +12,7 @@
   都会在设置页显示明确状态；发现新版本时同时通过破晓岛通知提示。
 - `APP_VERSION` 升为 **`beta2`**；Debian 包为 `dawnos-island_1.0.0beta2+r6-1_all.deb`。
 - 后台版本检查在工作线程中执行（8 秒超时、带缓存绕过参数），不阻塞界面，失败不会影响主功能。
+- 设置页版本检查效果：[docs/screenshots/island-beta2-settings.png](docs/screenshots/island-beta2-settings.png)。
 
 ## DawnOS r6 — 2026-12-27
 
