@@ -1,5 +1,18 @@
 # 变更记录
 
+## 破晓岛 Dawn Island beta2 — 2027-01-02
+
+- 以用户 2027-01-02 更新的 `dawn_island.py` 为基线，合并进 DawnOS Linux 版；保留 Linux 的
+  freedesktop 自启动 `.desktop` 写入与 `qapp.setDesktopFileName("dawn-island")`（XWayland / DawnShell app_id）。
+- 新版特性：电池显示颜色选择与持久化（`battery_color`）、纯黑玻璃配色、节日动画/撒花与
+  “已播放日期”记录、重置节日记录、自选节日预览，以及相关设置页控件。
+- 新增 **版本检查**：设置 → 关于 → “检查更新”会异步读取
+  `https://i0ls.github.io/dawnos/apt/dists/stable/main/binary-amd64/Packages`，找到 `dawnos-island`
+  在仓库中的最高版本（正确处理保留的旧版本），并与 `APP_VERSION` 比较。成功、有新版本或网络失败
+  都会在设置页显示明确状态；发现新版本时同时通过破晓岛通知提示。
+- `APP_VERSION` 升为 **`beta2`**；Debian 包为 `dawnos-island_1.0.0beta2+r6-1_all.deb`。
+- 后台版本检查在工作线程中执行（8 秒超时、带缓存绕过参数），不阻塞界面，失败不会影响主功能。
+
 ## DawnOS r6 — 2026-12-27
 
 主题：预置 GitHub Pages APT 更新源与任务管理器。

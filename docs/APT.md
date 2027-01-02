@@ -55,11 +55,11 @@ sudo apt-get update
 
 | 包 | 当前版本 | 内容 |
 |---|---|---|
-| `dawnos-island` | `1.0.0beta1+r5-1` | 破晓岛（`/opt/dawnos/island`、`/usr/local/bin/dawn-island`） |
+| `dawnos-island` | `1.0.0beta2+r6-1` | 破晓岛（`/opt/dawnos/island`、`/usr/local/bin/dawn-island`）；含“检查更新” |
 | `dawnos-taskmanager` | `1.1.0+prism1-1` | 任务管理器（`/opt/dawnos/taskmanager`、`/usr/bin/dawnos-taskmanager`） |
 
-仓库中保留旧版任务管理器 `1.0.0+prism1-1` 用于回滚；`Packages` 同时索引三个 `.deb`，
-APT 默认选择版本号更高的 1.1.0。
+仓库保留破晓岛 `1.0.0beta1+r5-1` 与任务管理器 `1.0.0+prism1-1` 用于回滚；`Packages` 同时索引四个
+`.deb`，APT 默认选择版本号更高的破晓岛 1.0.0beta2 与任务管理器 1.1.0。
 
 签名仓库密钥：
 
@@ -105,6 +105,10 @@ gpgv --keyring ./dawnos-archive-keyring.gpg InRelease
 5. 提交并推送 `main`。GitHub Pages 会自动从 `/docs` 发布，通常 1–2 分钟生效。
 6. 客户端执行 `sudo apt update && sudo apt upgrade`。
 
+破晓岛 beta2 的“设置 → 关于 → 检查更新”读取的就是本仓库的 `Packages` 索引。它只检查并提示，
+不会在后台自动安装；在已配置本源的 DawnOS 上可用
+`sudo apt update && sudo apt install --only-upgrade dawnos-island` 实际升级。
+
 GitHub Actions 的 `tests` 工作流会在每次 push/PR 上运行任务管理器测试、安装器测试和
 `apt/verify-repo.py --repo docs/apt`。
 
@@ -113,8 +117,8 @@ GitHub Actions 的 `tests` 工作流会在每次 push/PR 上运行任务管理�
 ISO 不放进 Git。当前 Release：
 
 ```text
-https://github.com/I0Ls/dawnos/releases/tag/v1.0.0beta-r5
+https://github.com/I0Ls/dawnos/releases/tag/v1.0.0beta-r6
 ```
 
 发布下一个 ISO 时创建同名标签和 Release，上传 ISO 与 `.sha256` 文件即可；
-GitHub Release 的单文件上限是 2 GiB，当前 r5 ISO 约 1.92 GiB。
+GitHub Release 的单文件上限是 2 GiB，当前 r6 ISO 约 1.92 GiB。

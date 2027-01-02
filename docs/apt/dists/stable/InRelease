@@ -5,34 +5,34 @@ Origin: DawnOS
 Label: DawnOS
 Suite: stable
 Codename: prism
-Date: Sun, 27 Dec 2026 06:59:36 GMT
+Date: Sat, 02 Jan 2027 12:00:03 GMT
 Architectures: amd64
 Components: main
 Description: DawnOS 1.0.0beta (Prism) package repository
 MD5Sum:
- f499caa9f6891c930abf9e4471d92cb6     2580 main/binary-amd64/Packages
- 258716beebd85fa1a180974d4f4cfdc1     1018 main/binary-amd64/Packages.gz
+ 0c66e28d942499d46f52fd9c051a0756     3583 main/binary-amd64/Packages
+ e70111f50a2d0556805e07aaec8ab7f9     1131 main/binary-amd64/Packages.gz
 SHA1:
- db58c20a373f16059c41ddfb5bd79f83d51d9676     2580 main/binary-amd64/Packages
- b90fa47e11ea1a2f51fae674f6ff6a2a716a6c75     1018 main/binary-amd64/Packages.gz
+ c39601c5100f6b96cd3efc101bb161d8f992c1d2     3583 main/binary-amd64/Packages
+ a31d5fdc551e2a8af121084969c803b72334528b     1131 main/binary-amd64/Packages.gz
 SHA256:
- 83554fe5079fb38716e0bca271e74da070874c4060e81458c3f04fe726feeb8c     2580 main/binary-amd64/Packages
- f5742345461024cc9d0e1e3040b9a4b84c5c9b9db466c8a5dd5d553825144dba     1018 main/binary-amd64/Packages.gz
+ 5561d570f13e708fda6dacc13e1dd1a0ed6042cc1e2aefb92608adf8cce0b186     3583 main/binary-amd64/Packages
+ ce363b68bd7b36b29c7199bcbd10e574b2d2fd1f99f15a12cc9e801b4f7ffc75     1131 main/binary-amd64/Packages.gz
 SHA512:
- ffb8cac8c9d4253549acf9d83ee0462732b0cc7c21617e45a1b2ba6f3e4a7a6347d6c82f791a4d2176e5e4dd78c1026736e1de92242d6b9725537d6a24de00a9     2580 main/binary-amd64/Packages
- abfdbd53610564e177ff7cce29ca58b6e9f435b5d73d5f96b510ab8742fb6b41bc464a950935ce98f536a5365b3a266b4dbbcd8d8b570e2f2abbb49bdd6fe483     1018 main/binary-amd64/Packages.gz
+ 1fccceb22078bce151fc4790580e64ad2e71213a13a75ef5401b13c20ab9c3552b251e2676d0b30ef1a29e3e1e50ef8aba2e17c509b009b9871ca81e6e4faec8     3583 main/binary-amd64/Packages
+ 4eea13ef6188dbeb823695ffcc3dbc66858be23358eb2505b875875a7ee4ff7b3d19c164d8f4c36dba6b31d178a7dcfe69f13a6c280d0a6418411a47557064cc     1131 main/binary-amd64/Packages.gz
 
 -----BEGIN PGP SIGNATURE-----
 
-iQGzBAEBCgAdFiEEI86UprL1YvrTYu7eUmuvC+lcGFYFAmswt1gACgkQUmuvC+lc
-GFZOugv/WHQQ5SF+00pA9ToSorRnya/PvHQdAcuI2saG7qJWdwhTvVtvDqkP3ryi
-8K3eBg9X+VB47cHPEunQgYDuHlwyecPjk47HfhRV7iXLNMuRC3190LGwZbTfthQ/
-4GhgN87zVcN7XsJUcxCfm5j1SAq1QDPEiBaQywD6c67W8kYa4kKqIqVv3Ef/n2+5
-5m0e/manOqlbMeWpsIj2C/GuzQxa0+1KVLQd+0gfR2wVY3/UczYq4XXOU50KSsQn
-aWALfZmqdLXHp1iv5vUUIjS5yghialxu2Q1ZGp/MbGXwJ7UWH3kt8782S3uFB6Xd
-+WOzes/qIlohtC3iM71KpkfqlFY01hsINgf1Fu1NyuON7MjGT4XwmEWHyr7vEB9v
-Qe0DnI4z/b9l2bJj2FljgbB5Jby7G1gVqV9hff5dkC1x4r+TbIwl1TyDEp3c1CIe
-PCfajA92ngwhTCaC/rlJy0K+ml9m+W+vOP62jTTcC72d/7bfqIiSLxPRXsBVh3l1
-uHcoCpgZ
-=aHy+
+iQGzBAEBCgAdFiEEI86UprL1YvrTYu7eUmuvC+lcGFYFAms45soACgkQUmuvC+lc
+GFaxuQv/a40W93cnZ/KIgJYs+dlt+bwvG3ZC9hw8MxrM8kiQXiBPFuG6jbHB85gK
+0oLPN2yXOhEUprIMlJjvZMWEJH8mu9xkYBboFYpgQgQFdCf80I+7jSk0smyOOaoL
+91l5YXpxWfIL8cYoZ0sd+xbdny67ggDLp7sUHve0mpoTcUUjJLBSeRC9FIgCJG/8
+sireiewuBK4cuS7hw0hgd4GlCaRgsQHAp/iM/QwDI0J4LG5Crq2/O6VRHA7BK9Al
+wj5IiZ9S9VPJg9ysgz67MJkT907FIDEkIc8Os7j1Y9ktlbkZIb09DHycU4KyGa9s
+2oFkQ4tQqlwwdj/DG+NJfceKQEngP9ZaHPkH3knDKKquodF6eyPoA6tECqgRX7d2
+AlGrgPkiAfHPRvlyleH0FXfSoY7892lL0KEJfoa4ugIfi22Gi7+NOzsWe+RYP+Ks
+ZndDh1DfJX1+jcaaUfp+NG3Bon5z+0bL0WV1kISQjiqZU7m3lyG/cwhXYpLR72yX
+xQAcCdKB
+=mTL0
 -----END PGP SIGNATURE-----

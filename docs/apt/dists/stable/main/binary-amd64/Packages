@@ -18,6 +18,27 @@ Filename: pool/main/d/dawnos-island/dawnos-island_1.0.0beta1+r5-1_all.deb
 Size: 192802
 SHA256: b4f5827a16e80d6e16e3f0392a7662321d67f87fe33b761353f5fe46de1aeb49
 
+Package: dawnos-island
+Version: 1.0.0beta2+r6-1
+Architecture: all
+Maintainer: DawnOS Team <dawnos@localhost>
+Installed-Size: 573
+Depends: python3, python3-pyqt6, python3-dbus, python3-psutil, python3-yaml, python3-pil
+Recommends: fonts-noto-cjk, network-manager, pulseaudio-utils | pipewire-pulse, rfkill, util-linux
+Section: utils
+Priority: optional
+Homepage: https://dawnos.invalid/
+Description: Dawn Island dynamic status capsule for DawnOS
+ The DawnOS top status island: CPU, memory and network rates, MPRIS
+ media controls, volume, radios, removable drives, holiday themes,
+ battery color customization and an APT-based version check.
+ This package owns the Linux port under /opt/dawnos/island and its
+ desktop launcher. Updating it through the DawnOS APT repository
+ replaces the application files in place without reinstalling DawnOS.
+Filename: pool/main/d/dawnos-island/dawnos-island_1.0.0beta2+r6-1_all.deb
+Size: 191962
+SHA256: 6f9362139d6f318f3496a167297f45ab97dd4f337e8f4b6b74e249a7b5d6803b
+
 Package: dawnos-taskmanager
 Version: 1.0.0+prism1-1
 Architecture: all

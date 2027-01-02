@@ -23,7 +23,7 @@ python3 apt/build-deb.py --package all
 
 当前版本：
 
-- `dawnos-island_1.0.0beta1+r5-1_all.deb`
+- `dawnos-island_1.0.0beta2+r6-1_all.deb`
 - `dawnos-taskmanager_1.1.0+prism1-1_all.deb`
 
 单个包：`--package dawnos-island` 或 `--package dawnos-taskmanager`；
@@ -62,7 +62,7 @@ sudo sh install-dawnos-apt.sh --install
 
 ## 当前 `.deb` 的 SHA-256
 
-- `dawnos-island_1.0.0beta1+r5-1_all.deb`：
-  `b4f5827a16e80d6e16e3f0392a7662321d67f87fe33b761353f5fe46de1aeb49`
+- `dawnos-island_1.0.0beta2+r6-1_all.deb`：
+  `6f9362139d6f318f3496a167297f45ab97dd4f337e8f4b6b74e249a7b5d6803b`
 - `dawnos-taskmanager_1.1.0+prism1-1_all.deb`：
   `f7bac3ca6e0f86d359bf18b4b9a407c3c54838f4821ac7ada319d22ea49f1474`

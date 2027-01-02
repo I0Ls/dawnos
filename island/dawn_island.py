@@ -35,7 +35,9 @@ import json
 import math
 import socket
 import random
+import re
 import platform
+import urllib.request
 import ctypes
 import ctypes.wintypes
 
@@ -51,12 +53,12 @@ from PyQt6.QtCore import (
 )
 from PyQt6.QtGui import (
     QAction, QIcon, QPixmap, QPainter, QColor, QFont, QLinearGradient,
-    QFontMetrics, QPen, QPainterPath, QPainterPathStroker, QRadialGradient,
+    QFontMetrics, QPen, QPainterPath, QRadialGradient,
 )
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QLabel, QFrame, QHBoxLayout, QVBoxLayout,
     QMenu, QSystemTrayIcon, QPushButton, QGroupBox, QCheckBox, QScrollArea,
-    QComboBox,
+    QComboBox, QColorDialog,
 )
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 
@@ -69,12 +71,6 @@ try:
     import winreg
 except Exception:  # noqa: BLE001
     winreg = None
-
-# 节日日期模型（纯逻辑，无 Qt）与节日皮肤。
-# 模块名用 holiday_cal 而不是 holidays —— PyPI 上有个同名流行包，
-# 避免将来装了它之后 import 到错误的那一个（会静默算错节日日期）
-import holiday_cal as holidaylib
-import holiday_themes
 
 # ---- 重依赖懒加载：winrt / pycaw 这类导入很慢，放到后台线程里按需加载，
 #      让胶囊先出来、功能随后就绪（开机自启时的观感差别很明显）
@@ -101,8 +97,8 @@ APP_NAME_ZH = "破晓岛"
 APP_TITLE = f"{APP_NAME_EN} · {APP_NAME_ZH}"
 # Beta 标记：功能/视觉还在打磨，先标出来
 BETA_TAG = "Beta"
-# 版本号：设置窗口展示用；后续接 GitHub 更新检测也以它为准（改版只改这一处）
-APP_VERSION = "beta1"
+# 版本号：设置窗口展示与 APT 版本检查都以它为准（改版只改这一处）
+APP_VERSION = "beta2"
 
 
 def version_text():
@@ -116,13 +112,120 @@ def version_text():
 
 APP_DISPLAY = f"{APP_TITLE} · {version_text()}"
 
+# ---------------- 版本检查 ----------------
+ISLAND_PACKAGE_NAME = "dawnos-island"
+ISLAND_UPDATE_URL = (
+    "https://i0ls.github.io/dawnos/apt/"
+    "dists/stable/main/binary-amd64/Packages"
+)
+
+
+def _version_numbers(text):
+    """把版本字符串里的数字序列用于比较（beta2 < beta10，r6-1 < r6-2）。"""
+    return tuple(int(x) for x in re.findall(r"\d+", str(text or "")))
+
+
+def _app_version_key(text):
+    m = re.search(r"beta\s*(\d+)", str(text or ""), re.I)
+    if m:
+        return (1, int(m.group(1)))
+    return (0, _version_numbers(text))
+
+
+def parse_apt_package_versions(index_text, package_name=ISLAND_PACKAGE_NAME):
+    """从 Debian Packages 索引中返回某包的全部 Version（可能含保留的旧版）。"""
+    versions = []
+    package = None
+    version = None
+    for line in (index_text or "").splitlines() + [""]:
+        if not line.strip():
+            if package == package_name and version:
+                versions.append(version)
+            package = None
+            version = None
+            continue
+        if line.startswith("Package:"):
+            package = line.split(":", 1)[1].strip()
+        elif package == package_name and line.startswith("Version:"):
+            version = line.split(":", 1)[1].strip()
+    return versions
+
+
+def latest_island_package(index_text):
+    """从索引里的多个版本选最高版本，例如 beta2+r6-1 胜过 beta1+r5-1。"""
+    versions = parse_apt_package_versions(index_text)
+    if not versions:
+        return None
+    return max(versions, key=_version_numbers)
+
+
+def app_version_from_package(package_version):
+    """1.0.0beta2+r6-1 → beta2；没有 beta 标记时退回上游基础版本。"""
+    m = re.search(r"beta\s*(\d+)", str(package_version or ""), re.I)
+    if m:
+        return f"beta{int(m.group(1))}"
+    return re.sub(r"[-+].*$", "", str(package_version or "").strip())
+
+
+def version_is_newer(latest, current):
+    """比较两个版本标签；latest 可以是完整 Debian 版本或 betaN。"""
+    return _app_version_key(latest) > _app_version_key(current)
+
+
+class UpdateCheckThread(QThread):
+    """后台从 GitHub Pages 的 DawnOS APT 仓库读取最新破晓岛版本。"""
+
+    result_ready = pyqtSignal(dict)
+
+    def __init__(self, url=None):
+        super().__init__()
+        self.url = url or ISLAND_UPDATE_URL
+
+    def run(self):
+        sep = "&" if "?" in self.url else "?"
+        url = f"{self.url}{sep}check={int(time.time())}"
+        try:
+            req = urllib.request.Request(
+                url,
+                headers={
+                    "User-Agent": f"DawnOS-Island/{APP_VERSION}",
+                    "Cache-Control": "no-cache",
+                    "Pragma": "no-cache",
+                },
+            )
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                index_text = resp.read(2 * 1024 * 1024).decode("utf-8", "replace")
+            latest_pkg = latest_island_package(index_text)
+            if not latest_pkg:
+                raise ValueError("仓库索引中没有 dawnos-island 包")
+            self.result_ready.emit({
+                "ok": True,
+                "package_version": latest_pkg,
+                "app_version": app_version_from_package(latest_pkg),
+            })
+        except Exception as exc:  # noqa: BLE001
+            self.result_ready.emit({
+                "ok": False,
+                "error": str(exc) or exc.__class__.__name__,
+            })
+
 # ---------------- 节日手写动画 ----------------
-# 节日表（公历 / 农历 / 浮动星期 / 节气）与日期换算都在 holiday_cal.py，
-# 视觉皮肤在 holiday_themes.py，笔迹几何在 handwriting.py。
+# (月, 日): (英文标语, 中文标语, 是否公众假期——True 会多加撒花点缀)
+HOLIDAYS = {
+    (1, 1):   ("HAPPY NEW YEAR",    "新年快乐",   True),
+    (2, 14):  ("VALENTINE'S DAY",   "情人节",     True),
+    (4, 5):   ("QINGMING FESTIVAL", "清明时节",   True),
+    (5, 1):   ("LABOR DAY",         "劳动节快乐", True),
+    (6, 1):   ("CHILDREN'S DAY",    "儿童节",     True),
+    (9, 17):  ("HAPPY BIRTHDAY",    "生日快乐",   True),
+    (10, 1):  ("NATIONAL DAY",      "国庆节快乐", True),
+    (12, 25): ("MERRY CHRISTMAS",   "圣诞快乐",   True),
+}
 HOLIDAY_HOLD = 10.0          # 写完后停留秒数
-CONFIG_PATH = os.path.join(
+HOLIDAY_STATE = os.path.join(
     os.environ.get("APPDATA") or os.environ.get("TEMP", "."),
-    "DawnIsland", "settings.json")
+    "DawnIsland", "holiday.txt")
+CONFIG_PATH = os.path.join(os.path.dirname(HOLIDAY_STATE), "settings.json")
 
 
 def load_config():
@@ -143,16 +246,26 @@ def save_config(cfg):
         pass
 
 
-def holidays_today():
-    """今天的全部节日，可能不止一个（例如生日撞上中秋）。"""
-    return holidaylib.holidays_for_date(datetime.now().date())
-
-
 def holiday_today():
-    """今天最主要的那个节日（无则 None）。"""
-    return holidaylib.holiday_for_date(datetime.now().date())
+    t = datetime.now()
+    return HOLIDAYS.get((t.month, t.day))
 
 
+def holiday_played_today():
+    try:
+        with open(HOLIDAY_STATE, "r", encoding="utf-8") as f:
+            return f.read().strip() == datetime.now().strftime("%Y-%m-%d")
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def mark_holiday_played():
+    try:
+        os.makedirs(os.path.dirname(HOLIDAY_STATE), exist_ok=True)
+        with open(HOLIDAY_STATE, "w", encoding="utf-8") as f:
+            f.write(datetime.now().strftime("%Y-%m-%d"))
+    except Exception:  # noqa: BLE001
+        pass
 SINGLE_SOCKET_KEY = "DawnIsland.SingleInstance"
 LINUX_AUTOSTART = os.path.join(os.path.expanduser("~/.config/autostart"),
                                "dawn-island.desktop")
@@ -165,15 +278,16 @@ LOW_BATTERY_PCT = 20     # 进入“低电量”提醒（对应 Windows 省电�
 FULL_CHARGE_PCT = 95     # 插电且电量 ≥ 此值 → “充满”提醒
 
 # ---------------- 终末地 HUD 风格配色 ----------------
-C_ACCENT = "#38d9c8"     # 主强调（LED / 标签 / 横线）
+C_ACCENT = "#38d9c8"     # 主强调（标签 / 横线）
 C_ACCENT2 = "#3f6cff"    # 渐变副色（品牌/图标）
-C_BG_HI = "#171d29"      # 面板亮面
-C_BG_LO = "#0c0f16"      # 面板暗面
-C_HAIR = "#263041"       # 细分隔线 / 描边
+C_BG_HI = "#000000"      # 面板亮面（纯黑）
+C_BG_LO = "#000000"      # 面板暗面（纯黑）
+C_HAIR = "#2a2a2a"       # 细分隔线 / 描边（中性灰）
 C_TEXT = "#eef2f9"       # 主要文字（数值）
 C_SUB = "#8d97ab"        # 次要文字（标签/说明）
 C_DIM = "#5c6678"        # 更弱文字（时间戳）
 C_LOW = "#ff4d4f"        # 低电量警示红（≤20%）
+C_TRACK = "#1f1f1f"      # 进度条 / 底槽（中性深灰）
 
 MONO_FONT = "Consolas"   # 等宽数字字体
 
@@ -363,11 +477,11 @@ def load_icon():
 # ---------------------------------------------------------------------------
 
 # 玻璃配色参数（想调直接改这几条）
-G_HI_STOP_TOP = "rgba(255,255,255,0.34)"   # 顶部高光（最亮的那条 specular 带）
-G_HI_STOP_MID = "rgba(255,255,255,0.06)"   # 高光衰减
-G_BASE_TOP = "rgba(255,255,255,0.10)"      # 玻璃体上半
-G_BASE_BOT = "rgba(8,12,20,0.62)"          # 玻璃体下半（保文字可读）
-G_BORDER = "rgba(255,255,255,0.38)"        # 玻璃细亮边
+G_HI_STOP_TOP = "rgba(255,255,255,0.22)"   # 顶部高光（纯黑玻璃上的中性高光）
+G_HI_STOP_MID = "rgba(255,255,255,0.04)"   # 高光衰减
+G_BASE_TOP = "rgba(0,0,0,0.94)"            # 玻璃体上半（纯黑）
+G_BASE_BOT = "rgba(0,0,0,0.98)"            # 玻璃体下半（纯黑）
+G_BORDER = "rgba(255,255,255,0.22)"        # 玻璃细亮边
 
 
 def _wca_set(hwnd, state, color):
@@ -396,7 +510,7 @@ def apply_dwm_blur(hwnd, on):
     """启用/关闭某窗口的 DWM 背景模糊。启用时先试 ACRYLIC(4) 再 BLURBEHIND(3)。
     tint 为 ABGR 深色调，只有 ACRYLIC 会用到。"""
     if on:
-        tint = 0x5616100c  # 略压暗，玻璃不至于太花
+        tint = 0x56000000  # 纯黑压暗（ABGR），玻璃不再偏蓝
         if _wca_set(hwnd, 4, tint):
             return True
         return _wca_set(hwnd, 3, 0)
@@ -450,26 +564,24 @@ def banner_qss(glass):
 
 
 def paint_glass_backdrop(p, rect, radius):
-    """玻璃主体：半透冷色底 + 环境渐变(上亮下暗) + 内缘阴影(厚度) + 细白边。
-    还原 luguan liquid_glass 的核心层次（背景模糊交给窗口透明/DWM）。"""
+    """玻璃主体：纯黑底 + 中性高光 + 内缘阴影(厚度) + 细白边。"""
     x, y, w, h = rect.x(), rect.y(), rect.width(), rect.height()
     path = QPainterPath()
     path.addRoundedRect(rect, radius, radius)
     p.save()
     p.setClipPath(path)
 
-    # 环境反射渐变：上亮偏冷 → 下暗偏深（玻璃的 envCol 渐变）
-    env = QLinearGradient(0, y, 0, y + h)
-    env.setColorAt(0.0, QColor(255, 255, 255, 78))
-    env.setColorAt(0.30, QColor(255, 255, 255, 16))
-    env.setColorAt(0.72, QColor(22, 30, 50, 66))
-    env.setColorAt(1.0, QColor(8, 12, 22, 158))
+    # 纯黑玻璃主体（不透明，确保任何背景下都是纯黑）
     p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(env)
+    p.setBrush(QColor(0, 0, 0))
     p.drawPath(path)
 
-    # 玻璃冷色着色（薄蓝）
-    p.setBrush(QColor(150, 176, 216, 10))
+    # 顶部中性高光（不再偏蓝）
+    env = QLinearGradient(0, y, 0, y + h)
+    env.setColorAt(0.0, QColor(255, 255, 255, 30))
+    env.setColorAt(0.30, QColor(255, 255, 255, 6))
+    env.setColorAt(1.0, QColor(0, 0, 0, 0))
+    p.setBrush(env)
     p.drawPath(path)
 
     # 内缘阴影（厚度/深度感：紧贴边缘内侧一圈暗晕）
@@ -477,13 +589,13 @@ def paint_glass_backdrop(p, rect, radius):
     ipath = QPainterPath()
     ipath.addRoundedRect(inset, max(1.0, radius - 3.0), max(1.0, radius - 3.0))
     p.setBrush(Qt.BrushStyle.NoBrush)
-    p.setPen(QPen(QColor(0, 0, 12, 80), 7))
+    p.setPen(QPen(QColor(0, 0, 0, 110), 7))
     p.drawPath(ipath)
     p.restore()
 
-    # 外缘：细白菲涅尔边（玻璃最亮的那一圈）
+    # 外缘：细白边
     p.setBrush(Qt.BrushStyle.NoBrush)
-    p.setPen(QPen(QColor(255, 255, 255, 185), 1))
+    p.setPen(QPen(QColor(255, 255, 255, 150), 1))
     p.drawRoundedRect(rect, radius, radius)
 
 
@@ -789,7 +901,7 @@ class VolumeOsd(QWidget):
         bar_x, bar_w, bar_h = 38.0, w - 38 - 50.0, 6.0
         by = cy - bar_h / 2.0
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor("#232a3a"))
+        p.setBrush(QColor(C_TRACK))
         p.drawRoundedRect(QRectF(bar_x, by, bar_w, bar_h), 3, 3)
         fill = 0.0 if self.muted else max(3.0, bar_w * self.pct / 100.0)
         if fill:
@@ -860,14 +972,6 @@ class PillWindow(QWidget):
         inner = QHBoxLayout(self.face_a)
         inner.setContentsMargins(18, 4, 18, 4)
         inner.setSpacing(0)
-
-        led = QFrame()
-        led.setFixedSize(7, 7)
-        led.setStyleSheet(
-            f"background: {C_ACCENT}; border-radius: 3px; border: none;"
-        )
-        inner.addWidget(led)
-        inner.addSpacing(16)
 
         def _sep():
             s = QFrame()
@@ -1306,7 +1410,14 @@ class BatteryPill(QWidget):
         self._glass = False
         self._timer = None
         self._t0 = 0.0
+        self._color = None            # 自定义电池显示颜色；None = 默认配色
         self.hide()
+
+    def set_color(self, color):
+        """自定义电池显示颜色；None / 无效值 = 使用默认配色"""
+        c = QColor(color) if color else QColor()
+        self._color = c if c.isValid() else None
+        self.update()
 
     def set_battery(self, pct, plugged):
         self.pct = max(0, min(100, int(round(pct))))
@@ -1377,9 +1488,18 @@ class BatteryPill(QWidget):
             p.drawRoundedRect(rect, r, r)
 
         low = self.pct <= 20
-        accent = QColor(C_LOW) if low else QColor(C_ACCENT)
-        text_color = QColor(C_LOW) if low else (
-            QColor(C_ACCENT) if self.plugged else QColor(C_TEXT))
+        custom = self._color if (self._color is not None
+                                 and self._color.isValid()) else None
+        if low:
+            accent = QColor(C_LOW)
+            text_color = QColor(C_LOW)
+        elif custom is not None:
+            accent = QColor(custom)
+            text_color = QColor(custom)
+        else:
+            accent = QColor(C_ACCENT)
+            text_color = (QColor(C_ACCENT) if self.plugged
+                          else QColor(C_TEXT))
 
         # 电池图标（左侧）：外壳 + 端子 + 按百分比填充
         bx, by = 14.0, h / 2 - 8.0
@@ -1388,7 +1508,7 @@ class BatteryPill(QWidget):
         p.setBrush(QColor(C_BG_LO))
         p.drawRoundedRect(body, 3, 3)
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor("#0a0c12"))
+        p.setBrush(QColor(C_BG_LO))
         p.drawRoundedRect(QRectF(bx + 2, by + 2, 30, 12), 2, 2)
         fill = QRectF(bx + 2, by + 2, max(3.0, 30.0 * self.pct / 100.0), 12)
         p.setBrush(accent)
@@ -1409,7 +1529,12 @@ class BatteryPill(QWidget):
 
         # 右下角充电状态小点
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(C_ACCENT) if self.plugged else QColor(C_DIM))
+        if self.plugged:
+            dot_color = QColor(C_LOW) if low else (
+                QColor(custom) if custom is not None else QColor(C_ACCENT))
+        else:
+            dot_color = QColor(C_DIM)
+        p.setBrush(dot_color)
         p.drawEllipse(QPointF(w - 12, h - 10), 3, 3)
         p.end()
 
@@ -1562,7 +1687,7 @@ class ChargePopup(QWidget):
     # ---- 超充读数跳动（模拟快充）----
     def _hold_pct(self, nx):
         """电量态停留：0.1 位慢爬、0.01 位快速翻动，直到淡出，营造“还在猛充”的感觉"""
-        if self._custom:                       # 通用公告模式：内容固定，不跳数字
+        if self._custom or self.pct >= 100.0:   # 公告模式 / 已满电：数字固定不跳
             QTimer.singleShot(int(self.T["hold_pct"]), nx)
             return
         self._tick_cap = min(100.0, self.pct + 0.3)   # 整体涨幅压小，别虚标
@@ -1581,10 +1706,12 @@ class ChargePopup(QWidget):
             # 快抖：±0.03 只让 0.01 位一直翻，0.1 位只在偶尔过界时动一下
             self.pct += random.uniform(-0.03, 0.03)
         else:
-            # 到顶后轻微“呼吸”，数字仍然在动
+            # 到顶后轻微“呼吸”，数字仍然在动（不超过 100%）
             self.pct += random.uniform(-0.03, 0.03)
             lo = max(0.0, self._tick_cap - 0.08)
-            self.pct = max(lo, min(self._tick_cap + 0.01, self.pct))
+            hi = min(100.0, self._tick_cap + 0.01)
+            self.pct = max(lo, min(hi, self.pct))
+        self.pct = max(0.0, min(100.0, self.pct))
         self.update()
 
     def _tick_stop(self):
@@ -1816,7 +1943,7 @@ class ChargePopup(QWidget):
         bx = (w - bar_w) / 2.0
         by = h - 12
         p.setPen(Qt.PenStyle.NoPen)
-        bgc = QColor("#232a3a")
+        bgc = QColor(C_TRACK)
         bgc.setAlphaF(alpha)
         p.setBrush(bgc)
         p.drawRoundedRect(QRectF(bx, by, bar_w, 3), 1.5, 1.5)
@@ -2188,27 +2315,14 @@ class IntroMorph(QWidget):
 # ---------------------------------------------------------------------------
 
 class HolidayOverlay(QWidget):
-    """节日开屏：按真实笔顺手写标语（中文逐笔、英文逐字母）。
+    """双击空格 提前结束停留并进入缩放；Esc 立即关闭；双击鼠标同空格。"""
 
-    双击空格 提前结束停留并进入缩放；Esc 立即关闭；双击鼠标同空格。
-    配色与装饰见 holiday_themes.py，笔迹几何见 handwriting.py。
-    """
+    WRITE_EN = 2.5        # 英文书写时长（秒）
+    WRITE_ZH = 1.8        # 中文书写时长
+    GAP = 0.25            # 两行之间停顿
+    SHRINK = 0.85         # 缩放落岛时长
 
-    # ---- 书写节奏（想再快/再慢，优先调 ZH_SEC_PER_STROKE 和 WRITE_EN）----
-    WRITE_EN = 3.6             # 英文书写时长（秒）
-    ZH_SEC_PER_STROKE = 0.20   # 中文每笔大致耗时（秒）→ 4 字标语约 5 秒，接近真人手写
-    WRITE_ZH_MIN = 4.2         # 中文书写时长下限（笔画很少时也不会一闪而过）
-    WRITE_ZH_MAX = 9.0         # 中文书写时长上限（笔画特别多时不至于拖太久）
-    GAP = 0.40                 # 两行之间停顿
-    SHRINK = 0.85              # 缩放落岛时长
-
-    # 中文区占屏宽比例 / 英文区占屏宽比例 / 两行的垂直位置
-    ZH_WIDTH_RATIO = 0.52
-    EN_WIDTH_RATIO = 0.70
-    ZH_CY_RATIO = 0.62
-    EN_CY_RATIO = 0.40
-
-    def __init__(self, en, zh, theme_name, target_rect, on_done=None):
+    def __init__(self, en, zh, festive, target_rect, on_done=None):
         super().__init__()
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint |
@@ -2219,8 +2333,7 @@ class HolidayOverlay(QWidget):
         self.setWindowTitle(APP_TITLE)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
-        self._en, self._zh = en, zh
-        self._theme = holiday_themes.theme_for(theme_name)
+        self._en, self._zh, self._festive = en, zh, festive
         self._target = target_rect
         self._on_done = on_done
         self._t0 = time.monotonic()
@@ -2229,51 +2342,18 @@ class HolidayOverlay(QWidget):
         self._skip = False
         self._last_space = 0.0
         self._finished = False
-        self._cancelled = False        # Esc 关闭：同一天的其它节日也不要再播了
-        self._last_tip = None          # 笔尖位置（屏幕坐标），用于光点
 
         self.setGeometry(QApplication.primaryScreen().geometry())
 
-        # 笔迹模块按需加载：hanzi_data / hanzi_outline 合计约 130KB 数据字面量，
-        # 只有真的要播节日动画时才值得付这份解析成本
-        self._hw = _load("handwriting")
-
-        # 英文：手写体轮廓（优先 Segoe Script，退回系统其它手写体）
-        f = QFont()
-        try:
-            f.setFamilies(["Segoe Script", "Ink Free", "Segoe Print", "Segoe UI"])
-        except Exception:  # noqa: BLE001 —— 老版本 Qt 没有 setFamilies
-            f.setFamily("Segoe Script")
-        f.setPixelSize(200)
-        f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 4)
-        self._font_en = f
-        self._path_en = QPainterPath()
-        self._path_en.addText(0, 0, f, en)
-        self._en_letters = self._letter_spans(en, f)
-
-        # 中文：逐字预生成轮廓路径（每帧重新解析 path 会卡）
-        self._zh_paths = self._build_zh_paths()
-        self._zh_strokes = sum(len(p) for p in self._zh_paths if p)
-
-        # 中文书写时长按笔画数伸缩
-        self._zh_seconds = max(
-            self.WRITE_ZH_MIN,
-            min(self.WRITE_ZH_MAX, self._zh_strokes * self.ZH_SEC_PER_STROKE))
-        if self._hw is not None:
-            self._zh_timeline, self._zh_total = self._hw.stroke_plan(
-                zh, self._zh_seconds)
-        else:
-            self._zh_timeline, self._zh_total = [], 0.0
-
-        self._zh_start = self.WRITE_EN + self.GAP
-        self._write_end = self._zh_start + self._zh_total
+        # 用大字号建文字轮廓，绘制时再按屏幕缩放（保证清晰 + 可裁剪出笔迹）
+        self._path_en = self._make_path(en, 200, QFont.Weight.Bold, 4, "Segoe UI")
+        self._path_zh = self._make_path(zh, 150, QFont.Weight.DemiBold, 10, "")
 
         self._timer = QTimer(self)
         self._timer.setInterval(16)
         self._timer.timeout.connect(self._tick)
         self._timer.start()
 
-    # ---------------- 预处理 ----------------
     @staticmethod
     def _make_path(text, px, weight, spacing, family):
         f = QFont(family) if family else QFont()
@@ -2283,52 +2363,6 @@ class HolidayOverlay(QWidget):
         path = QPainterPath()
         path.addText(0, 0, f, text)
         return path
-
-    @staticmethod
-    def _letter_spans(text, font):
-        """每个字母的起止 x（用于逐字母推进的节奏）。"""
-        fm = QFontMetrics(font)
-        spans = []
-        x = 0.0
-        for ch in text:
-            w = fm.horizontalAdvance(ch)
-            spans.append((x, x + w))
-            x += w
-        return spans
-
-    def _build_zh_paths(self):
-        """把每个字的每笔轮廓转成 QPainterPath。
-
-        直接用 SVG 的曲线命令（而不是展平后的多边形），边缘才够圆滑。
-        某个字缺轮廓数据时该项为 None，绘制时会退回字体轮廓扫描。
-        """
-        out = []
-        for ch in self._zh:
-            paths = None
-            plan = self._hw.char_plan(ch) if self._hw is not None else None
-            if plan:
-                try:
-                    paths = []
-                    for st in plan:
-                        qp = QPainterPath()
-                        qp.setFillRule(Qt.FillRule.OddEvenFill)
-                        for cmd, args in st["cmds"]:
-                            if cmd == "M":
-                                qp.moveTo(args[0], args[1])
-                            elif cmd == "L":
-                                qp.lineTo(args[0], args[1])
-                            elif cmd == "Q":
-                                qp.quadTo(args[0], args[1], args[2], args[3])
-                            elif cmd == "C":
-                                qp.cubicTo(args[0], args[1], args[2], args[3],
-                                           args[4], args[5])
-                            elif cmd == "Z":
-                                qp.closeSubpath()
-                        paths.append(qp)
-                except Exception:  # noqa: BLE001
-                    paths = None
-            out.append(paths)
-        return out
 
     # ---------------- 时间线 ----------------
     def _tick(self):
@@ -2341,42 +2375,20 @@ class HolidayOverlay(QWidget):
             return
         if self._skip and self._hold_end is None:
             self._hold_end = now
-        if self._hold_end is None and (now - self._t0) >= self._write_end:
+        total = self.WRITE_EN + self.GAP + self.WRITE_ZH
+        if self._hold_end is None and (now - self._t0) >= total:
             self._hold_end = now + HOLIDAY_HOLD
         if self._hold_end is not None and now >= self._hold_end:
             self._shrink_t0 = now
         self.update()
 
-    def _elapsed(self):
-        return time.monotonic() - self._t0
-
-    def _en_progress(self, el):
-        """英文书写进度 0~1，收尾略缓，手感更顺。"""
+    def _progress(self):
         if self._skip or self._shrink_t0 is not None:
-            return 1.0
-        p = min(1.0, max(0.0, el / self.WRITE_EN))
-        return 1 - (1 - p) ** 2
-
-    def _zh_state(self, el):
-        """中文写到哪一步：返回 (已完成笔集合, 当前笔(字,笔) 或 None, 当前笔进度)。"""
-        if self._skip or self._shrink_t0 is not None:
-            return {(ci, si) for ci, si, _a, _b in self._zh_timeline}, None, 1.0
-        if self._hw is None or not self._zh_timeline:
-            return set(), None, 0.0
-        return self._hw.plan_progress(self._zh_timeline, el - self._zh_start)
-
-    def _zh_fallback_path(self):
-        """中文只手写数据缺失时的兜底：整行用字体的轮廓 + 横向扫描。
-        正常情况不会走到这里（58 个标语用字都有笔画数据）。"""
-        if getattr(self, "_zh_font_path", None) is None:
-            f = QFont()
-            f.setPixelSize(140)
-            f.setWeight(QFont.Weight.DemiBold)
-            f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 10)
-            path = QPainterPath()
-            path.addText(0, 0, f, self._zh)
-            self._zh_font_path = path
-        return self._zh_font_path
+            return 1.0, 1.0
+        el = time.monotonic() - self._t0
+        pe = min(1.0, max(0.0, el / self.WRITE_EN))
+        pz = min(1.0, max(0.0, (el - self.WRITE_EN - self.GAP) / self.WRITE_ZH))
+        return 1 - (1 - pe) ** 2, 1 - (1 - pz) ** 2   # 收笔略缓，手感更顺
 
     def _begin_finish(self):
         if self._shrink_t0 is None and not self._finished:
@@ -2406,9 +2418,6 @@ class HolidayOverlay(QWidget):
             event.accept()
             return
         if event.key() == Qt.Key.Key_Escape:
-            # Esc 是「关掉，别放了」——同一天排队的其它节日也一并取消；
-            # 只想跳到下一个节日的话，用双击空格
-            self._cancelled = True
             self._finish()
             event.accept()
             return
@@ -2423,12 +2432,12 @@ class HolidayOverlay(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
-        bg = self._theme["bg"]
-        p.fillRect(self.rect(), QColor(bg[0], bg[1], bg[2], bg[3]))
+        p.fillRect(self.rect(), QColor(0, 0, 0, 230))
 
-        el = self._elapsed()
-        holiday_themes.paint_deco(p, w, h, el, self._theme)
+        if self._festive:
+            self._paint_confetti(p, w, h)
 
+        pe, pz = self._progress()
         if self._shrink_t0 is not None:
             s = min(1.0, (time.monotonic() - self._shrink_t0) / self.SHRINK)
             e = s * s * (3 - 2 * s)                     # smoothstep
@@ -2441,187 +2450,67 @@ class HolidayOverlay(QWidget):
             p.scale(k, k)
             p.translate(-cx, -cy)
             p.setOpacity(max(0.0, 1.0 - e * 1.05))
-            self._paint_words(p, w, h, el)
+            self._paint_words(p, w, h, pe, pz)
             p.restore()
         else:
-            self._paint_words(p, w, h, el)
+            self._paint_words(p, w, h, pe, pz)
             self._paint_hint(p, w, h)
         p.end()
 
-    def _paint_words(self, p, w, h, el):
-        self._last_tip = None
-        self._paint_zh(p, w, h, el)
-        self._paint_en(p, w, h, self._en_progress(el))
-        self._paint_tip(p)
+    def _layout(self, path, w, h, width_ratio, cy_ratio):
+        b = path.boundingRect()
+        k = (w * width_ratio) / max(1.0, b.width())
+        bw, bh = b.width() * k, b.height() * k
+        return b, k, (w - bw) / 2.0, h * cy_ratio - bh / 2.0, bw, bh
 
-    # ---- 中文：按真实笔顺逐笔写出 ----
-    def _zh_usable(self):
-        return (self._hw is not None and self._zh_paths
-                and all(pp is not None for pp in self._zh_paths))
-
-    def _zh_layout(self, w, h):
-        """中文行的字格边长、起始 x、起始 y、缩放比。"""
-        n = len(self._zh)
-        if n <= 0:
-            return 0.0, 0.0, 0.0, 1.0
-        gap_ratio = 0.04
-        span = w * self.ZH_WIDTH_RATIO
-        cell = span / (n + (n - 1) * gap_ratio)
-        cell = min(cell, h * 0.19)              # 屏幕矮时不让字撑满
-        total = cell * n + cell * gap_ratio * (n - 1)
-        k = cell / max(self._hw.HANZI_W, self._hw.HANZI_H)
-        return cell, (w - total) / 2.0, h * self.ZH_CY_RATIO - cell / 2.0, k
-
-    def _paint_zh(self, p, w, h, el):
-        if not self._zh_usable():
-            self._paint_zh_fallback(p, w, h, el)
-            return
-        done, cur, cur_p = self._zh_state(el)
-        if not done and cur is None:
-            return
-
-        hw = self._hw
-        cell, x0, y0, k = self._zh_layout(w, h)
-        gap = cell * 0.04
-        ink = QColor(self._theme["ink_zh"])
-        glow = QColor(self._theme["accent"])
-        glow.setAlpha(int(110 * self._theme.get("glow", 0.55)))
-        stroker = QPainterPathStroker()
-        stroker.setWidth(hw.TRAIL_WIDTH)
-        stroker.setCapStyle(Qt.PenCapStyle.RoundCap)
-        stroker.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-
-        for ci, ch in enumerate(self._zh):
-            paths = self._zh_paths[ci]
-            plan = hw.char_plan(ch)
-            ox = x0 + ci * (cell + gap)
+    def _paint_words(self, p, w, h, pe, pz):
+        for path, prog, ratio, cyr in (
+                (self._path_en, pe, 0.74, 0.42),
+                (self._path_zh, pz, 0.46, 0.60)):
+            if prog <= 0.001:
+                continue
+            b, k, x0, y0, bw, bh = self._layout(path, w, h, ratio, cyr)
             p.save()
-            # 注意：hanzi-writer 的笔画坐标是「字体坐标系」—— y 轴向上；
-            # Qt 的 y 轴向下。这里把 y 的缩放取负做一次上下翻转，
-            # 否则整个字是倒的（横排顺序没问题，只有 y 反了）。
-            p.translate(ox - hw.HANZI_BOX[0] * k, y0 + hw.HANZI_BOX[3] * k)
-            p.scale(k, -k)
-            for si, qp in enumerate(paths):
-                clip = None
-                if (ci, si) not in done:
-                    if cur != (ci, si):
-                        continue
-                    # 正在写这一笔：只露出笔尖走过的部分
-                    trail_pts = hw.cut_at(plan[si]["median"], cur_p)
-                    if len(trail_pts) < 2:
-                        continue
-                    trail = QPainterPath()
-                    trail.moveTo(trail_pts[0][0], trail_pts[0][1])
-                    for pt in trail_pts[1:]:
-                        trail.lineTo(pt[0], pt[1])
-                    clip = stroker.createStroke(trail)
-                    # 记录笔尖位置（换算回屏幕坐标，同样要翻转 y）供光点使用
-                    last = trail_pts[-1]
-                    self._last_tip = QPointF(
-                        ox + (last[0] - hw.HANZI_BOX[0]) * k,
-                        y0 + (hw.HANZI_BOX[3] - last[1]) * k)
-                p.save()
-                if clip is not None:
-                    p.setClipPath(clip)
-                p.setPen(QPen(glow, 5.0 / k))
-                p.setBrush(Qt.BrushStyle.NoBrush)
-                p.drawPath(qp)                  # 外发光描边
-                p.setPen(Qt.PenStyle.NoPen)
-                p.setBrush(ink)
-                p.drawPath(qp)                  # 墨色填充
-                p.restore()
+            p.setClipRect(QRectF(x0 - 4, y0 - 14, bw * prog + 8, bh + 28))
+            p.translate(x0 - b.x() * k, y0 - b.y() * k)
+            p.scale(k, k)
+            glow = QColor(C_ACCENT)
+            glow.setAlpha(70)
+            p.setPen(QPen(glow, 6))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPath(path)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(C_TEXT) if path is self._path_en
+                       else QColor(C_ACCENT))
+            p.drawPath(path)
             p.restore()
 
-    def _paint_zh_fallback(self, p, w, h, el):
-        """手写数据缺失时的兜底：字体轮廓 + 横向扫描（保持动画不至于不出现）。"""
-        if self._skip or self._shrink_t0 is not None:
-            prog = 1.0
-        else:
-            # 没有笔画数据时 _zh_total 为 0，退回一个固定时长，别让中文一直不出现
-            span = self._zh_total if self._zh_total > 0 else self.WRITE_ZH_MIN
-            prog = min(1.0, max(0.0, (el - self._zh_start) / span))
-        if prog <= 0.001:
-            return
-        path = self._zh_fallback_path()
-        b = path.boundingRect()
-        k = (w * self.ZH_WIDTH_RATIO) / max(1.0, b.width())
-        bw, bh = b.width() * k, b.height() * k
-        x0 = (w - bw) / 2.0
-        y0 = h * self.ZH_CY_RATIO - bh / 2.0
-        p.save()
-        p.setClipRect(QRectF(x0 - 4, y0 - 14, bw * prog + 8, bh + 28))
-        p.translate(x0 - b.x() * k, y0 - b.y() * k)
-        p.scale(k, k)
-        ink = QColor(self._theme["ink_zh"])
-        glow = QColor(self._theme["accent"])
-        glow.setAlpha(90)
-        p.setPen(QPen(glow, 12))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawPath(path)
+            if prog < 0.999:                           # 笔尖光点
+                tip = QPointF(x0 + bw * prog, y0 + bh / 2.0)
+                rg = QRadialGradient(tip, 26)
+                c1 = QColor(C_ACCENT)
+                c1.setAlpha(200)
+                c2 = QColor(C_ACCENT)
+                c2.setAlpha(0)
+                rg.setColorAt(0.0, c1)
+                rg.setColorAt(1.0, c2)
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(rg)
+                p.drawEllipse(tip, 26, 26)
+
+    def _paint_confetti(self, p, w, h):
+        t = time.monotonic() - self._t0
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(ink)
-        p.drawPath(path)
-        p.restore()
-        self._last_tip = QPointF(x0 + bw * prog, y0 + bh / 2.0)
-
-    # ---- 英文：手写体逐字母写出 ----
-    def _paint_en(self, p, w, h, prog):
-        if prog <= 0.001:
-            return
-        b = self._path_en.boundingRect()
-        k = (w * self.EN_WIDTH_RATIO) / max(1.0, b.width())
-        bw, bh = b.width() * k, b.height() * k
-        x0 = (w - bw) / 2.0
-        y0 = h * self.EN_CY_RATIO - bh / 2.0
-
-        # 逐字母推进：每个字母用 82% 的时间写完，剩下留作换笔停顿，
-        # 这样节奏更像真的在写，而不是匀速扫描
-        n = len(self._en_letters)
-        if n:
-            reveal = prog * n
-            idx = min(n - 1, int(reveal))
-            local = min(1.0, (reveal - idx) / 0.82)
-            sxa, sxb = self._en_letters[idx]
-            cut = sxa + (sxb - sxa) * local
-        else:
-            cut = b.right()
-
-        ink = QColor(self._theme["ink_en"])
-        glow = QColor(self._theme["accent"])
-        glow.setAlpha(90)
-        p.save()
-        p.translate(x0 - b.x() * k, y0 - b.y() * k)
-        p.scale(k, k)
-        if cut < b.right() - 0.5:
-            p.setClipRect(QRectF(b.x() - 20, b.y() - 60,
-                                 cut - b.x() + 20, b.height() + 120))
-        p.setPen(QPen(glow, 10))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawPath(self._path_en)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(ink)
-        p.drawPath(self._path_en)
-        p.restore()
-
-        if cut < b.right() - 0.5:
-            self._last_tip = QPointF(x0 + (cut - b.x()) * k, y0 + bh / 2.0)
-
-    # ---- 笔尖光点 ----
-    def _paint_tip(self, p):
-        tip = self._last_tip
-        if tip is None:
-            return
-        r = 26
-        rg = QRadialGradient(tip, r)
-        c1 = QColor(self._theme["accent"])
-        c1.setAlpha(210)
-        c2 = QColor(self._theme["accent"])
-        c2.setAlpha(0)
-        rg.setColorAt(0.0, c1)
-        rg.setColorAt(1.0, c2)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(rg)
-        p.drawEllipse(tip, r, r)
+        for i in range(28):
+            sx = (math.sin(i * 12.9898) * 43758.5453) % 1.0
+            sy = (math.sin(i * 78.233) * 12345.6789) % 1.0
+            x = sx * w
+            y = (sy * h + t * (18 + (i % 5) * 6)) % h
+            col = QColor(C_ACCENT) if i % 3 else QColor(C_TEXT)
+            col.setAlpha(int(30 + 40 * (0.5 + 0.5 * math.sin(t * 2 + i))))
+            p.setBrush(col)
+            r = 2.0 + (i % 3)
+            p.drawEllipse(QPointF(x, y), r, r)
 
     def _paint_hint(self, p, w, h):
         p.setPen(QColor(C_DIM))
@@ -2636,9 +2525,9 @@ class HolidayOverlay(QWidget):
             bar_w = w * 0.22
             x0 = (w - bar_w) / 2.0
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor("#232a3a"))
+            p.setBrush(QColor(C_TRACK))
             p.drawRoundedRect(QRectF(x0, h - 30, bar_w, 3), 1.5, 1.5)
-            p.setBrush(QColor(self._theme["accent"]))
+            p.setBrush(QColor(C_ACCENT))
             p.drawRoundedRect(QRectF(x0, h - 30, bar_w * frac, 3), 1.5, 1.5)
 
 
@@ -2688,7 +2577,7 @@ class SettingsWindow(QWidget):
                 border-color: {C_ACCENT};
             }}
             QCheckBox::indicator:disabled {{
-                border-color: #2a2f3a;
+                border-color: #2a2a2a;
                 background: rgba(255,255,255,0.02);
             }}
             QCheckBox:disabled {{ color: {C_DIM}; }}
@@ -2711,7 +2600,7 @@ class SettingsWindow(QWidget):
                 font-size: 12px;
             }}
             QComboBox:hover {{ border-color: {C_ACCENT}; }}
-            QComboBox:disabled {{ color: {C_DIM}; border-color: #2a2f3a; }}
+            QComboBox:disabled {{ color: {C_DIM}; border-color: #2a2a2a; }}
             QComboBox::drop-down {{ border: none; width: 20px; }}
             QComboBox QAbstractItemView {{
                 background: {C_BG_HI};
@@ -2796,6 +2685,31 @@ class SettingsWindow(QWidget):
             self.chk_volume.setToolTip("需安装 pycaw")
         root.addWidget(g3)
 
+        # ---- 电池 ----
+        g_bat = self._group("电池")
+        bat_row = QHBoxLayout()
+        bat_row.setSpacing(8)
+        self.bat_swatch = QLabel()
+        self.bat_swatch.setFixedSize(22, 22)
+        bat_row.addWidget(self.bat_swatch)
+        self.btn_bat_color = QPushButton("电池显示颜色…")
+        self.btn_bat_color.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_bat_color.clicked.connect(self._pick_battery_color)
+        bat_row.addWidget(self.btn_bat_color, 1)
+        b_bat_reset = QPushButton("恢复默认")
+        b_bat_reset.setCursor(Qt.CursorShape.PointingHandCursor)
+        b_bat_reset.clicked.connect(lambda: self.app.set_battery_color(None))
+        bat_row.addWidget(b_bat_reset)
+        g_bat.layout().addLayout(bat_row)
+        bat_hint = QLabel("电量百分比与电池图标颜色；低电量（≤20%）仍以红色警示")
+        bat_hint.setStyleSheet(
+            f"color: {C_DIM}; font-size: 10px; background: transparent;"
+        )
+        bat_hint.setWordWrap(True)
+        g_bat.layout().addWidget(bat_hint)
+        root.addWidget(g_bat)
+        self._update_battery_swatch()
+
         # ---- 启动 ----
         g4 = self._group("启动")
         self.chk_auto = self._check(g4, "开机自启",
@@ -2814,11 +2728,9 @@ class SettingsWindow(QWidget):
 
         self.combo_holiday = QComboBox()
         self.combo_holiday.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.combo_holiday.setMaxVisibleItems(16)
-        for h in holidaylib.all_holidays():
-            self.combo_holiday.addItem(
-                f"{holidaylib.key_label(h['key'])}　{h['zh']}（{h['en']}）",
-                h["key"])
+        for (mm, dd), (en, zh, _f) in sorted(HOLIDAYS.items()):
+            self.combo_holiday.addItem(f"{mm:02d}-{dd:02d}　{zh}（{en}）",
+                                       f"{mm}-{dd}")
         cur = self.combo_holiday.findData(getattr(app, "holiday_key", ""))
         if cur >= 0:
             self.combo_holiday.setCurrentIndex(cur)
@@ -2852,10 +2764,23 @@ class SettingsWindow(QWidget):
             )
             g5lay.addWidget(lab)
         b_update = QPushButton("检查更新")
-        b_update.setEnabled(False)
-        b_update.setToolTip("后续接入 GitHub 版本检测")
+        b_update.setToolTip("从 GitHub Pages 的 DawnOS APT 仓库检查最新版本")
         b_update.setCursor(Qt.CursorShape.PointingHandCursor)
+        b_update.clicked.connect(app.check_updates)
         g5lay.addWidget(b_update)
+        self.b_update = b_update
+        self.update_status = QLabel("")
+        self.update_status.setWordWrap(True)
+        self.update_status.setStyleSheet(
+            f"color: {C_DIM}; font-size: 11px; background: transparent;"
+        )
+        g5lay.addWidget(self.update_status)
+        self.set_update_status(
+            getattr(app, "update_message", f"当前版本 {version_text()}"),
+            getattr(app, "update_kind", "info"),
+        )
+        if getattr(app, "_update_checking", False):
+            self.set_update_busy(True)
         root.addWidget(g5)
 
         # ---- 按钮 ----
@@ -2869,6 +2794,8 @@ class SettingsWindow(QWidget):
         b_holiday.clicked.connect(lambda: app.play_holiday(preview=True))
         b_charge = QPushButton("超充动画演示")
         b_charge.clicked.connect(app._demo_charge)
+        b_reset = QPushButton("重置节日记录")
+        b_reset.clicked.connect(app.reset_holiday_record)
         b_close = QPushButton("关闭")
         b_close.clicked.connect(self.close)
         row2 = QHBoxLayout()
@@ -2876,7 +2803,7 @@ class SettingsWindow(QWidget):
         for b in (b_test, b_intro, b_holiday):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             row.addWidget(b)
-        for b in (b_charge, b_close):
+        for b in (b_charge, b_reset, b_close):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             row2.addWidget(b)
         root.addLayout(row)
@@ -2914,6 +2841,34 @@ class SettingsWindow(QWidget):
         group.layout().addWidget(chk)
         return chk
 
+    # ---- 版本检查 ----
+    def set_update_busy(self, busy):
+        self.b_update.setEnabled(not busy)
+        self.b_update.setText("正在检查…" if busy else "检查更新")
+
+    def set_update_status(self, text, kind="info"):
+        color = {"ok": C_ACCENT, "accent": C_ACCENT,
+                 "error": C_LOW}.get(kind, C_DIM)
+        self.update_status.setText(str(text))
+        self.update_status.setStyleSheet(
+            f"color: {color}; font-size: 11px; background: transparent;"
+        )
+
+    # ---- 电池颜色 ----
+    def _update_battery_swatch(self):
+        color = getattr(self.app, "battery_color", None) or C_ACCENT
+        self.bat_swatch.setStyleSheet(
+            f"background: {color}; border: 1px solid {C_HAIR};"
+            " border-radius: 5px;"
+        )
+
+    def _pick_battery_color(self):
+        cur = QColor(getattr(self.app, "battery_color", None) or C_ACCENT)
+        c = QColorDialog.getColor(cur, self, "选择电池显示颜色")
+        if c.isValid():
+            self.app.set_battery_color(c.name())
+            self._update_battery_swatch()
+
     # ---- 节日自选 ----
     def _on_holiday_custom(self, on):
         self.combo_holiday.setEnabled(bool(on))
@@ -2950,6 +2905,7 @@ class SettingsWindow(QWidget):
             self.combo_holiday.blockSignals(True)
             self.combo_holiday.setCurrentIndex(i)
             self.combo_holiday.blockSignals(False)
+        self._update_battery_swatch()
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key.Key_Escape:
@@ -2980,12 +2936,16 @@ class DawnIslandApp:
         self.syswatch = None
         self.settings_win = None
         self.holiday_win = None
-        # 同一天可能不止一个节日（如生日撞中秋），排成一队依次播完
-        self.holiday_queue = deque()
+        self._update_thread = None
+        self._update_checking = False
+        self.update_message = f"当前版本 {version_text()} · 点击按钮检查更新"
+        self.update_kind = "info"
         # 节日自选（持久化在 settings.json）
         self.cfg = load_config()
         self.holiday_custom = bool(self.cfg.get("holiday_custom", False))
         self.holiday_key = str(self.cfg.get("holiday_key") or "9-17")
+        # 电池显示颜色（持久化；None = 默认配色）
+        self.battery_color = self._clean_color(self.cfg.get("battery_color"))
         self.media_thread = None
         self.audio_thread = None
         self.drive_thread = None
@@ -3007,6 +2967,7 @@ class DawnIslandApp:
         self.pill = PillWindow(self.icon)
         self.banner = NotificationBanner(self.ui_font)
         self.battery = BatteryPill(self.icon)
+        self.battery.set_color(self.battery_color)
         self.charge = ChargePopup()
         self.osd = VolumeOsd()
         self.charge_active = False
@@ -3045,6 +3006,11 @@ class DawnIslandApp:
             inst.screenRemoved.connect(self._on_screen_removed)
         except Exception:  # noqa: BLE001
             pass
+
+    @staticmethod
+    def _clean_color(value):
+        c = QColor(str(value)) if value else QColor()
+        return c.name() if c.isValid() else None
 
     # ---------------- 胶囊 ----------------
     def _bind_pill(self):
@@ -3173,66 +3139,104 @@ class DawnIslandApp:
         self.settings_win.raise_()
         self.settings_win.activateWindow()
 
+    # ---------------- 版本检查 ----------------
+    def _set_update_ui(self, message=None, kind="info", busy=None):
+        if message is not None:
+            self.update_message = str(message)
+            self.update_kind = kind
+        win = self.settings_win
+        if win is None:
+            return
+        try:
+            if message is not None:
+                win.set_update_status(message, kind)
+            if busy is not None:
+                win.set_update_busy(bool(busy))
+        except RuntimeError:
+            self.settings_win = None
+
+    def check_updates(self):
+        """从 GitHub Pages APT 仓库检查 dawnos-island 是否有新版本。"""
+        if self._update_checking:
+            return
+        if self._update_thread is not None and self._update_thread.isRunning():
+            return
+        self._update_checking = True
+        self._set_update_ui("正在检查更新…", "info", busy=True)
+        thread = UpdateCheckThread()
+        self._update_thread = thread
+        thread.result_ready.connect(self._on_update_result)
+        thread.finished.connect(self._on_update_thread_finished)
+        try:
+            thread.start()
+        except Exception as exc:  # noqa: BLE001
+            self._update_checking = False
+            self._update_thread = None
+            self._set_update_ui(f"检查更新失败：{exc}", "error", busy=False)
+
+    def _on_update_result(self, result):
+        self._update_checking = False
+        if not result.get("ok"):
+            self._set_update_ui(
+                f"检查更新失败：{result.get('error', '未知错误')}",
+                "error", busy=False,
+            )
+            return
+        latest_pkg = result.get("package_version", "")
+        latest_app = result.get("app_version", "")
+        if latest_app and version_is_newer(latest_app, APP_VERSION):
+            msg = f"发现新版本 {latest_app}（当前 {version_text()}）"
+            if latest_pkg:
+                msg += f" · 软件包 {latest_pkg}"
+            self._set_update_ui(msg, "accent", busy=False)
+            self.notify(
+                APP_NAME_ZH,
+                f"发现新版本 {latest_app}",
+                f"当前 {version_text()}。请通过系统软件更新获取新版本。",
+            )
+        else:
+            msg = f"已是最新版本 · {version_text()}"
+            if latest_pkg:
+                msg += f"（最新软件包 {latest_pkg}）"
+            self._set_update_ui(msg, "ok", busy=False)
+
+    def _on_update_thread_finished(self):
+        thread = self._update_thread
+        if thread is not None and not thread.isRunning():
+            self._update_thread = None
+
     # ---------------- 节日手写动画 ----------------
     def play_holiday(self, preview=False, date=None):
-        """立即播放指定节日（设置界面按钮 / IPC / 命令行预览用）。
+        """播放节日动画。
         preview=True：没有节日时用生日样例演示；
-        date：节日 key，强制播放指定节日（方便随时复现），
-              如 "9-17"（公历）、"lunar-8-15"（中秋）、"lunar-eve"（除夕）、
-              "nth-5-2-6"（母亲节）、"term-qingming"（清明）。
-        启动时按日期自动播放走 _maybe_play_holiday()。"""
+        date="9-17"：强制播放指定日期的节日（方便随时复现）。"""
         if self.holiday_win is not None:
             return
-        info = holidaylib.holiday_by_key(date) if date else None
+        info = None
+        if date:
+            try:
+                mm, dd = str(date).replace("/", "-").split("-")[:2]
+                info = HOLIDAYS.get((int(mm), int(dd)))
+            except Exception:  # noqa: BLE001
+                info = None
         if info is None:
             info = holiday_today()
         if info is None:
             if not preview:
                 return
-            info = holidaylib.holiday_by_key("9-17")     # 无节日时的演示样例
-        if info is None:
-            return
-        self.holiday_queue.clear()
-        self._holiday_pill_was_visible = self.pill.isVisible()
-        self._start_holiday(info)
-
-    def queue_holidays(self, items):
-        """把若干节日排进队列，依次播完（同一天可能不止一个节日）。"""
-        items = [h for h in items if h]
-        if not items:
-            return
-        if self.holiday_win is None and not self.holiday_queue:
-            # 整条队列开始之前记一次胶囊是否可见，全部播完再决定要不要恢复，
-            # 否则第二个节日会看到「胶囊已经隐藏」而误判成不需要恢复
-            self._holiday_pill_was_visible = self.pill.isVisible()
-        self.holiday_queue.extend(items)
-        self._pump_holiday()
-
-    def _pump_holiday(self):
-        """播下一个；队列空了就收尾（恢复胶囊、继续放通知横幅）。"""
-        if self.holiday_win is not None:
-            return
-        if self.holiday_queue and not self.quitting:
-            self._start_holiday(self.holiday_queue.popleft())
-            return
-        if not self.quitting and getattr(self, "_holiday_pill_was_visible", True):
-            self.show_pill()
-        self._pump_banner()
-
-    def _start_holiday(self, info):
-        """真正建出开屏窗口。info 为 holidays 表的节日 dict。"""
-        en, zh = info["en"], info["zh"]
+            info = ("HAPPY BIRTHDAY", "生日快乐", True)
+        en, zh, festive = info
         # 播放标记（排查用）：%TEMP%\dawn_holiday_last.txt
         try:
             with open(os.path.join(os.environ.get("TEMP", "."),
                                    "dawn_holiday_last.txt"),
                       "w", encoding="utf-8") as f:
-                f.write(f"{info['key']}|{en}|{zh}|"
-                        f"{datetime.now():%Y-%m-%d %H:%M:%S}\n")
+                f.write(f"{en}|{zh}|{datetime.now():%Y-%m-%d %H:%M:%S}\n")
         except Exception:  # noqa: BLE001
             pass
+        self._holiday_pill_was_visible = self.pill.isVisible()
         self.holiday_win = HolidayOverlay(
-            en, zh, info["theme"], self.pill.frameGeometry(),
+            en, zh, festive, self.pill.frameGeometry(),
             on_done=self._on_holiday_done,
         )
         self.holiday_win.show()
@@ -3255,17 +3259,20 @@ class DawnIslandApp:
 
     def _maybe_play_holiday(self):
         """启动时的节日播放逻辑：
-        - 勾了「自选节日」→ 每次启动都播所选节日
-        - 否则播当天的全部节日（可能不止一个，排队依次播完）
-
-        注意：**每次启动都会播**，不再做「当天只播一次」的记录。
-        """
+        - 勾了“自选节日” → 每次启动都播所选节日（方便展示）
+        - 否则按当天日期，且当天只播一次"""
         if self.holiday_custom:
-            info = holidaylib.holiday_by_key(self.holiday_key)
+            try:
+                mm, dd = str(self.holiday_key).split("-")[:2]
+                info = HOLIDAYS.get((int(mm), int(dd)))
+            except Exception:  # noqa: BLE001
+                info = None
             if info:
-                self.queue_holidays([info])
+                self.play_holiday(preview=True, date=self.holiday_key)
                 return
-        self.queue_holidays(holidays_today())
+        if holiday_today() and not holiday_played_today():
+            self.play_holiday()
+            mark_holiday_played()
 
     def _handle_ipc(self):
         """第二个实例发来的指令：show / holiday:9-17 / charge"""
@@ -3291,12 +3298,23 @@ class DawnIslandApp:
         else:
             self.show_pill()
 
+    def reset_holiday_record(self):
+        """把“已播日期”改写成过去日期（不删文件），下次启动遇到节日会重新播放"""
+        try:
+            os.makedirs(os.path.dirname(HOLIDAY_STATE), exist_ok=True)
+            with open(HOLIDAY_STATE, "w", encoding="utf-8") as f:
+                f.write("1970-01-01")
+        except Exception:  # noqa: BLE001
+            pass
+        self.notify("节日", "已重置节日播放记录",
+                    "下次启动若遇到节日会重新播放")
+
     def _on_holiday_done(self):
-        win, self.holiday_win = self.holiday_win, None
-        if getattr(win, "_cancelled", False):
-            self.holiday_queue.clear()      # Esc 关掉的 → 后面的也不再播
-        # 队列里还有节日就接着播下一个，中间不闪胶囊；全播完才收尾
-        self._pump_holiday()
+        self.holiday_win = None
+        if getattr(self, "_holiday_pill_was_visible", True) and \
+                not self.quitting:
+            self.show_pill()
+        self._pump_banner()
 
     def _play_intro(self):
         self.hide_pill()
@@ -3336,6 +3354,23 @@ class DawnIslandApp:
     def _on_banner_done(self):
         self.banner_active = False
         self._pump_banner()
+
+    # ---------------- 电池显示颜色 ----------------
+    def set_battery_color(self, color=None):
+        """设置电池显示颜色（None = 恢复默认），并持久化到 settings.json"""
+        self.battery_color = self._clean_color(color)
+        if self.battery_color:
+            self.cfg["battery_color"] = self.battery_color
+        else:
+            self.cfg.pop("battery_color", None)
+        save_config(self.cfg)
+        self.battery.set_color(self.battery_color)
+        win = self.settings_win
+        if win is not None:
+            try:
+                win._update_battery_swatch()
+            except Exception:  # noqa: BLE001
+                pass
 
     # ---------------- 电量 / zmd 超充动画 ----------------
     def _check_plug_edge(self, plug, pct):
@@ -3396,8 +3431,7 @@ class DawnIslandApp:
             except Exception:
                 pct = None
         if pct is None:
-            self.notify(APP_NAME_EN, "本机没有电池", "无法演示充电动画。")
-            return
+            pct = 100.0     # 无电池的台式机/主机：用满电超充动画演示
         if not self.pill.isVisible():
             self.show_pill()
         self._trigger_charge(True, pct)
@@ -3735,7 +3769,7 @@ class DawnIslandApp:
     # ---------------- 退出 ----------------
     def _shutdown(self):
         """退出时停线程：先优雅，超时就强制 terminate，保证进程一定退出、不留占用"""
-        for t in (self.monitor, self.mirror, self.syswatch,
+        for t in (self.monitor, self.mirror, self.syswatch, self._update_thread,
                   self.media_thread, self.audio_thread, self.drive_thread):
             if t is None:
                 continue
@@ -3762,9 +3796,9 @@ class DawnIslandApp:
 
 MENU_QSS = """
 QMenu {
-    background-color: #10131a;
+    background-color: #000000;
     color: #dfe3ee;
-    border: 1px solid #263041;
+    border: 1px solid #2a2a2a;
     border-radius: 8px;
     padding: 6px;
 }
@@ -3773,9 +3807,9 @@ QMenu::item {
     border-radius: 5px;
     background: transparent;
 }
-QMenu::item:selected { background: #1c2230; }
+QMenu::item:selected { background: #1f1f1f; }
 QMenu::item:disabled { color: #5c6678; }
-QMenu::separator { height: 1px; background: #263041; margin: 6px 8px; }
+QMenu::separator { height: 1px; background: #2a2a2a; margin: 6px 8px; }
 QMenu::indicator { width: 14px; height: 14px; }
 """
 
@@ -3827,14 +3861,7 @@ def main():
         checks = (("win_toast_listen", "available"),
                   ("media_watch", "available"),
                   ("audio_state", "available"),
-                  ("sys_state", None),
-                  # 节日动画用的模块：前三项是纯逻辑/数据，最后一项是皮肤
-                  ("holiday_cal", None),
-                  ("handwriting", None),
-                  ("svgpath", None),
-                  ("hanzi_data", None),
-                  ("hanzi_outline", None),
-                  ("holiday_themes", None))
+                  ("sys_state", None))
         lines = []
         for name, attr in checks:
             mod = _load(name)

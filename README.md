@@ -53,6 +53,9 @@ sudo apt update && sudo apt upgrade
 sudo apt install --only-upgrade dawnos-island dawnos-taskmanager
 ```
 
+破晓岛 beta2 起可在 **设置 → 关于 → 检查更新** 中查询本仓库的最新 `dawnos-island` 版本；
+发现更新后会给出提示，但实际安装仍由你执行 APT 命令或系统软件更新。
+
 仓库公钥指纹：`23CE94A6B2F562FAD362EEDE526BAF0BE95C1856`。
 密钥、客户端命令、发布流程和故障排查见 **[docs/APT.md](docs/APT.md)**。ISO 大文件放 GitHub Releases，
 APT 仓库放 GitHub Pages，两者用途不同，不要用 Release 附件地址直接作为 APT 源。
